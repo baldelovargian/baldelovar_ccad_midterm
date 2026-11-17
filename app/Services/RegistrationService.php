@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+class RegistrationService
+{
+    public function create(array $data): User
+    {
+        $data['name'] = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])));
+
+        return DB::transaction(function () use ($data) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => 'customer',
+            ]);
+            $user->forceFill(['approval_status' => 'pending'])->save();
+
+            return $user;
+        });
+    }
+
+    public function paginateForReview(int $perPage = 15): LengthAwarePaginator
+    {
+        return User::query()
+            ->where('role', '!=', 'admin')
+            ->whereIn('approval_status', ['pending', 'rejected'])
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString()
+            ->through(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'approval_status' => $user->approval_status,
+                'created_at' => $user->created_at->toDateTimeString(),
+            ]);
+    }
+
+    public function approve(User $user): void
+    {
+        abort_if($user->role === 'admin', 404);
+        abort_unless(in_array($user->approval_status, ['pending', 'rejected'], true), 404);
+
+        $user->forceFill(['approval_status' => 'approved'])->save();
+    }
+
+    public function reject(User $user): void
+    {
+        abort_if($user->role === 'admin', 404);
+        abort_unless($user->approval_status === 'pending', 404);
+
+        $user->forceFill(['approval_status' => 'rejected'])->save();
+    }
+}

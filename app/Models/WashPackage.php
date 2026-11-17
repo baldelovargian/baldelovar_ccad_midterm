@@ -13,7 +13,8 @@ class WashPackage extends Model
     protected $fillable = [
         'name',
         'price',
-        'description'
+        'description',
+        'category',
     ];
 
     public function serviceJobs(): HasMany

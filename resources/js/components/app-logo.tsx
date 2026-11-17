@@ -1,13 +1,14 @@
-import AppLogoIcon from './app-logo-icon';
+import { Waves } from 'lucide-react';
 
 export default function AppLogo() {
     return (
         <>
-            <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-md">
-                <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
+            <div className="bg-primary text-primary-foreground flex aspect-square size-9 items-center justify-center rounded-xl shadow-sm">
+                <Waves className="size-5" strokeWidth={2.25} />
             </div>
-            <div className="ml-1 grid flex-1 text-left text-sm">
-                <span className="mb-0.5 truncate leading-none font-semibold">Laravel Starter Kit</span>
+            <div className="ml-2 grid flex-1 text-left group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-sm leading-tight font-semibold tracking-tight">FreshLane</span>
+                <span className="text-sidebar-foreground/65 mt-1 truncate text-xs leading-tight">Wash service operations</span>
             </div>
         </>
     );

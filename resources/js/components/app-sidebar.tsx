@@ -1,13 +1,12 @@
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
-import { BookOpen, Car, Folder, LayoutGrid, Package } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { Car, LayoutGrid, Package, UserCheck, UserRound, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
-const mainNavItems: NavItem[] = [
+const adminNavItems: NavItem[] = [
     {
         title: 'Dashboard',
         url: '/dashboard',
@@ -23,29 +22,36 @@ const mainNavItems: NavItem[] = [
         url: '/service-jobs',
         icon: Car,
     },
-];
-
-const footerNavItems: NavItem[] = [
     {
-        title: 'Repository',
-        url: 'https://github.com/laravel/react-starter-kit',
-        icon: Folder,
+        title: 'Customers',
+        url: '/customers',
+        icon: Users,
     },
     {
-        title: 'Documentation',
-        url: 'https://laravel.com/docs/starter-kits',
-        icon: BookOpen,
+        title: 'Washer Staff',
+        url: '/washer-staff',
+        icon: UserRound,
+    },
+    {
+        title: 'Registrations',
+        url: '/admin/registrations',
+        icon: UserCheck,
     },
 ];
 
 export function AppSidebar() {
+    const { auth } = usePage<{ auth: { user: { role: string } | null } }>().props;
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href="/dashboard" prefetch>
+                            <Link
+                                href={auth.user?.role === 'admin' ? '/dashboard' : auth.user?.role === 'staff' ? '/staff-portal' : '/customer-portal'}
+                                prefetch
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -54,11 +60,10 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                {auth.user?.role === 'admin' && <NavMain items={adminNavItems} />}
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

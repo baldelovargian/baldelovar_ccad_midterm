@@ -1,0 +1,555 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { CalendarDays, CarFront, CheckCircle2, Clock3, Droplets, LogOut, MapPin, Sparkles } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+
+interface Customer {
+    name: string;
+    phone: string;
+    email: string;
+}
+
+interface WashPackage {
+    id: number;
+    name: string;
+    category: 'car' | 'motorcycle';
+    price: string | number;
+    description: string | null;
+}
+
+interface Booking {
+    id: number;
+    vehicle_plate: string;
+    vehicle_type: string;
+    location_latitude: number | null;
+    location_longitude: number | null;
+    location_address: string | null;
+    booking_time: string;
+    grand_total: string | number;
+    service_status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+    wash_package: string | null;
+    washer_staff: { name: string; phone: string | null; description: string | null } | null;
+}
+
+interface Props {
+    customer: Customer;
+    washPackages: WashPackage[];
+    bookings: Booking[];
+    bookingPagination: { previous: string | null; next: string | null };
+    summary: { total: number; upcoming: number };
+    nextBooking: string | null;
+}
+
+function formatCurrency(value: string | number): string {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
+}
+
+function formatDate(value: string): string {
+    return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function ErrorText({ message }: { message?: string }) {
+    return message ? <p className="mt-1 text-sm text-rose-600">{message}</p> : null;
+}
+
+function statusStyle(status: Booking['service_status']): string {
+    if (status === 'completed') return 'bg-emerald-50 text-emerald-700';
+    if (status === 'cancelled') return 'bg-slate-100 text-slate-600';
+    if (status === 'in_progress') return 'bg-sky-50 text-sky-700';
+    return 'bg-amber-50 text-amber-700';
+}
+
+export default function CustomerPortal({ customer, washPackages, bookings, bookingPagination, summary, nextBooking }: Props) {
+    const [successMessage, setSuccessMessage] = useState('');
+    const [locationMessage, setLocationMessage] = useState('');
+    const logoutForm = useForm({});
+    const form = useForm({
+        name: customer.name,
+        phone: customer.phone,
+        vehicle_category: 'car',
+        wash_package_id: '',
+        vehicle_plate: '',
+        vehicle_type: '',
+        location_latitude: null as number | null,
+        location_longitude: null as number | null,
+        location_address: '',
+        booking_time: '',
+    });
+    const filteredWashPackages = washPackages.filter((washPackage) => washPackage.category === form.data.vehicle_category);
+    const selectedWashPackage = filteredWashPackages.find((washPackage) => String(washPackage.id) === form.data.wash_package_id);
+
+    const selectVehicleCategory = (category: 'car' | 'motorcycle') => {
+        form.setData((currentData) => ({ ...currentData, vehicle_category: category, wash_package_id: '' }));
+        form.clearErrors('wash_package_id');
+    };
+
+    const shareLocation = () => {
+        setLocationMessage('');
+        if (!navigator.geolocation) {
+            setLocationMessage('Location sharing is not available in this browser.');
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                form.setData((currentData) => ({
+                    ...currentData,
+                    location_latitude: position.coords.latitude,
+                    location_longitude: position.coords.longitude,
+                    location_address: '',
+                }));
+                setLocationMessage('Your location will be shared with the admin and the washer assigned to this booking.');
+            },
+            () => setLocationMessage('Location could not be retrieved. Allow location access in your browser and try again.'),
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+        );
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        setSuccessMessage('');
+        form.post(route('customer-portal.bookings.store'), {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset(
+                    'wash_package_id',
+                    'vehicle_plate',
+                    'vehicle_type',
+                    'location_latitude',
+                    'location_longitude',
+                    'location_address',
+                    'booking_time',
+                );
+                setSuccessMessage('Your wash appointment has been booked.');
+            },
+        });
+    };
+
+    const cancelBooking = (id: number) => {
+        if (window.confirm('Cancel this pending appointment?')) {
+            setSuccessMessage('');
+            form.post(route('customer-portal.bookings.cancel', id), {
+                preserveScroll: true,
+                onSuccess: () => setSuccessMessage('Your booking has been cancelled.'),
+            });
+        }
+    };
+
+    return (
+        <>
+            <Head title="Customer portal" />
+            <main className="min-h-screen bg-slate-50 text-slate-900">
+                <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6 lg:px-8">
+                    <header className="sticky top-0 z-30 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 py-4 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+                        <a href="/customer-portal" className="flex items-center gap-3">
+                            <span className="bg-primary text-primary-foreground flex size-11 items-center justify-center rounded-2xl shadow-lg shadow-cyan-900/15">
+                                <Droplets className="size-6" />
+                            </span>
+                            <span>
+                                <span className="block text-lg font-bold tracking-tight">FreshLane</span>
+                                <span className="block text-xs text-slate-600">CUSTOMER PORTAL</span>
+                            </span>
+                        </a>
+                        <nav aria-label="Customer portal" className="order-last flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:w-auto">
+                            <a href="#overview" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950">
+                                Overview
+                            </a>
+                            <a href="#appointments" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950">
+                                Appointments
+                            </a>
+                            <a href="#book" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950">
+                                Book a wash
+                            </a>
+                        </nav>
+                        <div className="flex items-center gap-3">
+                            <div className="hidden text-right sm:block">
+                                <p className="text-sm font-semibold text-slate-900">{customer.name}</p>
+                                <p className="text-xs text-slate-600">{customer.email}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => logoutForm.post(route('logout'))}
+                                disabled={logoutForm.processing}
+                                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                            >
+                                <LogOut className="size-4" /> Sign out
+                            </button>
+                        </div>
+                    </header>
+
+                    <section id="overview" className="relative scroll-mt-28 overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 px-6 py-10 text-white shadow-xl shadow-slate-900/10 sm:px-10 sm:py-12">
+                        <div className="absolute -top-20 -right-10 size-72 rounded-full border-[40px] border-white/[0.06]" />
+                        <div className="absolute right-1/4 bottom-[-8rem] size-72 rounded-full bg-cyan-400/10 blur-3xl" />
+                        <div className="relative max-w-2xl">
+                            <p className="flex items-center gap-2 text-sm font-semibold tracking-wide text-cyan-300">
+                                <Sparkles className="size-4" /> YOUR CAR, FRESH AGAIN
+                            </p>
+                            <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
+                                Good to see you, {customer.name.split(' ')[0]}.
+                            </h1>
+                            <p className="mt-3 max-w-xl leading-7 text-slate-200">
+                                Book your next wash in just a few steps. Keep track of appointments and service updates, all in one place.
+                            </p>
+                            <a
+                                href="#book"
+                                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:bg-cyan-200"
+                            >
+                                <CalendarDays className="size-4" /> Book a wash
+                            </a>
+                        </div>
+                        <div className="absolute right-12 bottom-8 hidden text-cyan-300/25 md:block">
+                            <CarFront className="size-40" strokeWidth={1} />
+                        </div>
+                    </section>
+
+                    {successMessage && (
+                        <p
+                            role="status"
+                            className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+                        >
+                            {successMessage}
+                        </p>
+                    )}
+
+                    <section className="mt-6 grid gap-4 sm:grid-cols-3">
+                        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                            <p className="text-sm text-slate-600">Total appointments</p>
+                            <p className="mt-2 text-3xl font-semibold text-slate-950">{summary.total}</p>
+                        </article>
+                        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                            <p className="text-sm text-slate-600">Upcoming visits</p>
+                            <p className="text-primary mt-2 text-3xl font-semibold">{summary.upcoming}</p>
+                        </article>
+                        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                            <p className="text-sm text-slate-600">Next appointment</p>
+                            <p className="mt-2 text-base font-semibold text-slate-950">{nextBooking ? formatDate(nextBooking) : 'Not booked yet'}</p>
+                        </article>
+                    </section>
+
+                    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.8fr)]">
+                        <section id="appointments" className="scroll-mt-28">
+                            <div className="mb-4">
+                                <h2 className="text-xl font-semibold tracking-tight">Your appointments</h2>
+                                <p className="mt-1 text-sm text-slate-600">See your booking details and current service status.</p>
+                            </div>
+                            <div className="space-y-3">
+                                {bookings.map((booking) => (
+                                    <article
+                                        key={booking.id}
+                                        className="hover:border-primary/30 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+                                    >
+                                        <div className="flex flex-wrap items-start justify-between gap-3">
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <h3 className="font-semibold">{booking.wash_package ?? 'Car wash'}</h3>
+                                                    <span
+                                                        className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle(booking.service_status)}`}
+                                                    >
+                                                        {booking.service_status.replace('_', ' ')}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                                                    <CarFront className="size-4 text-slate-500" /> {booking.vehicle_type} · {booking.vehicle_plate}
+                                                </p>
+                                                <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                                                    <Clock3 className="size-4 text-slate-500" /> {formatDate(booking.booking_time)}
+                                                </p>
+                                                {(booking.location_latitude !== null && booking.location_longitude !== null) ||
+                                                booking.location_address ? (
+                                                    <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                                                        <MapPin className="size-4 text-slate-500" />
+                                                        {booking.location_address && (
+                                                            <span className="max-w-xs truncate">{booking.location_address}</span>
+                                                        )}
+                                                        <a
+                                                            href={
+                                                                booking.location_latitude !== null && booking.location_longitude !== null
+                                                                    ? `https://www.google.com/maps?q=${booking.location_latitude},${booking.location_longitude}`
+                                                                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(booking.location_address ?? '')}`
+                                                            }
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="font-medium text-emerald-700 hover:underline"
+                                                        >
+                                                            View pickup location in Google Maps
+                                                        </a>
+                                                    </p>
+                                                ) : null}
+                                            </div>
+                                            <p className="font-semibold">{formatCurrency(booking.grand_total)}</p>
+                                        </div>
+                                        {booking.washer_staff && (
+                                            <section className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+                                                <h4 className="font-semibold text-emerald-950">Assigned washer: {booking.washer_staff.name}</h4>
+                                                {booking.washer_staff.description && (
+                                                    <p className="mt-1 text-sm text-slate-600">{booking.washer_staff.description}</p>
+                                                )}
+                                                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                                                    {booking.washer_staff.phone && (
+                                                        <a
+                                                            className="font-medium text-emerald-800 hover:underline"
+                                                            href={`tel:${booking.washer_staff.phone}`}
+                                                        >
+                                                            Call {booking.washer_staff.phone}
+                                                        </a>
+                                                    )}
+                                                    {!booking.washer_staff.phone && (
+                                                        <span className="text-slate-600">Phone number has not been added.</span>
+                                                    )}
+                                                </div>
+                                            </section>
+                                        )}
+                                        {!booking.washer_staff && ['pending', 'in_progress'].includes(booking.service_status) && (
+                                            <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                                Your washer has not been assigned yet. Their name and contact details will appear here after the admin
+                                                assigns them to this booking.
+                                            </section>
+                                        )}
+                                        {booking.service_status === 'pending' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => cancelBooking(booking.id)}
+                                                className="mt-4 text-sm font-medium text-rose-600 hover:text-rose-700"
+                                            >
+                                                Cancel appointment
+                                            </button>
+                                        )}
+                                    </article>
+                                ))}
+                                {bookings.length === 0 && (
+                                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                                        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                                            <CalendarDays className="size-6" />
+                                        </span>
+                                        <h3 className="mt-4 font-semibold">No appointments yet</h3>
+                                        <p className="mt-1 text-sm text-slate-600">Your bookings will appear here once you schedule a wash.</p>
+                                    </div>
+                                )}
+                            </div>
+                            {(bookingPagination.previous || bookingPagination.next) && (
+                                <nav className="mt-4 flex justify-between" aria-label="Appointment pages">
+                                    {bookingPagination.previous ? (
+                                        <Link
+                                            href={bookingPagination.previous}
+                                            preserveScroll
+                                            className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+                                        >
+                                            Previous appointments
+                                        </Link>
+                                    ) : (
+                                        <span />
+                                    )}
+                                    {bookingPagination.next && (
+                                        <Link
+                                            href={bookingPagination.next}
+                                            preserveScroll
+                                            className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+                                        >
+                                            Older appointments
+                                        </Link>
+                                    )}
+                                </nav>
+                            )}
+                        </section>
+
+                        <aside id="book" className="scroll-mt-28 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/[0.04] sm:p-6">
+                            <div>
+                                <p className="text-sm font-semibold text-emerald-700">SCHEDULE A VISIT</p>
+                                <h2 className="mt-1 text-xl font-semibold tracking-tight">Book a wash</h2>
+                                <p className="mt-1 text-sm text-slate-600">Choose a package and tell us about your vehicle.</p>
+                            </div>
+                            <form onSubmit={submit} className="mt-5 space-y-4">
+                                <label className="block text-sm font-medium">
+                                    Name
+                                    <input
+                                        required
+                                        value={form.data.name}
+                                        onChange={(event) => form.setData('name', event.target.value)}
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                    />
+                                    <ErrorText message={form.errors.name} />
+                                </label>
+                                <label className="block text-sm font-medium">
+                                    Phone number
+                                    <input
+                                        required
+                                        type="tel"
+                                        inputMode="numeric"
+                                        pattern="[0-9]{11}"
+                                        maxLength={11}
+                                        value={form.data.phone}
+                                        onChange={(event) => form.setData('phone', event.target.value.replace(/\D/g, '').slice(0, 11))}
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                    />
+                                    <span className="text-xs font-normal text-slate-600">Enter exactly 11 digits.</span>
+                                    <ErrorText message={form.errors.phone} />
+                                </label>
+                                <label className="block text-sm font-medium">
+                                    Vehicle category
+                                    <select
+                                        required
+                                        value={form.data.vehicle_category}
+                                        onChange={(event) => selectVehicleCategory(event.target.value as 'car' | 'motorcycle')}
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                    >
+                                        <option value="car">Car</option>
+                                        <option value="motorcycle">Motorcycle</option>
+                                    </select>
+                                </label>
+                                <label className="block text-sm font-medium">
+                                    Wash package
+                                    <select
+                                        required
+                                        value={form.data.wash_package_id}
+                                        onChange={(event) => form.setData('wash_package_id', event.target.value)}
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                    >
+                                        <option value="">Select a package</option>
+                                        {filteredWashPackages.map((washPackage) => (
+                                            <option key={washPackage.id} value={washPackage.id}>
+                                                {washPackage.name} — {formatCurrency(washPackage.price)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ErrorText message={form.errors.wash_package_id} />
+                                </label>
+                                {selectedWashPackage && (
+                                    <section
+                                        aria-live="polite"
+                                        className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4 text-sm text-slate-700"
+                                    >
+                                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                            <h3 className="font-semibold text-emerald-950">{selectedWashPackage.name}</h3>
+                                            <p className="font-semibold text-emerald-800">{formatCurrency(selectedWashPackage.price)}</p>
+                                        </div>
+                                        <p className="mt-2 leading-6">
+                                            {selectedWashPackage.description?.trim() || 'No description is available for this package.'}
+                                        </p>
+                                    </section>
+                                )}
+                                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                                    <label className="block text-sm font-medium">
+                                        Vehicle type
+                                        <input
+                                            required
+                                            placeholder="e.g. Sedan"
+                                            value={form.data.vehicle_type}
+                                            onChange={(event) => form.setData('vehicle_type', event.target.value)}
+                                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                        />
+                                        <ErrorText message={form.errors.vehicle_type} />
+                                    </label>
+                                    <label className="block text-sm font-medium">
+                                        Plate number
+                                        <input
+                                            required
+                                            placeholder="ABC 123"
+                                            value={form.data.vehicle_plate}
+                                            onChange={(event) => form.setData('vehicle_plate', event.target.value)}
+                                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                        />
+                                        <ErrorText message={form.errors.vehicle_plate} />
+                                    </label>
+                                </div>
+                                <label className="block text-sm font-medium">
+                                    Appointment date and time
+                                    <input
+                                        required
+                                        type="datetime-local"
+                                        min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
+                                        value={form.data.booking_time}
+                                        onChange={(event) => form.setData('booking_time', event.target.value)}
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                    />
+                                    <ErrorText message={form.errors.booking_time} />
+                                </label>
+                                <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                    <h3 className="flex items-center gap-2 text-sm font-semibold">
+                                        <MapPin className="size-4 text-emerald-700" /> Share pickup location (optional)
+                                    </h3>
+                                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                                        Use your current location or type an address or landmark below. The admin and assigned washer can view the
+                                        location you share.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={shareLocation}
+                                        className="mt-3 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+                                    >
+                                        {form.data.location_latitude === null ? 'Use my current location' : 'Update shared location'}
+                                    </button>
+                                    {(form.data.location_latitude !== null || form.data.location_address !== '') && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                form.setData((currentData) => ({
+                                                    ...currentData,
+                                                    location_latitude: null,
+                                                    location_longitude: null,
+                                                    location_address: '',
+                                                }));
+                                                setLocationMessage('Location sharing removed from this booking.');
+                                            }}
+                                            className="ml-3 text-sm font-medium text-slate-600 hover:underline"
+                                        >
+                                            Remove
+                                        </button>
+                                    )}
+                                    <label className="mt-4 block text-sm font-medium">
+                                        Or type your pickup address or landmark
+                                        <input
+                                            type="text"
+                                            maxLength={500}
+                                            placeholder="Street, barangay, building, or nearby landmark"
+                                            value={form.data.location_address}
+                                            onChange={(event) => {
+                                                const address = event.target.value;
+                                                form.setData((currentData) => ({
+                                                    ...currentData,
+                                                    location_address: address,
+                                                    location_latitude: null,
+                                                    location_longitude: null,
+                                                }));
+                                                setLocationMessage(
+                                                    address
+                                                        ? 'This address will be shared with the admin and the washer assigned to this booking.'
+                                                        : '',
+                                                );
+                                            }}
+                                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                        />
+                                        <ErrorText message={form.errors.location_address} />
+                                    </label>
+                                    {locationMessage && (
+                                        <p role="status" className="mt-2 text-xs text-slate-600">
+                                            {locationMessage}
+                                        </p>
+                                    )}
+                                    <ErrorText message={form.errors.location_latitude ?? form.errors.location_longitude} />
+                                </section>
+                                <ErrorText
+                                    message={'booking' in form.errors && typeof form.errors.booking === 'string' ? form.errors.booking : undefined}
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={form.processing || filteredWashPackages.length === 0}
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <CheckCircle2 className="size-4" />
+                                    {form.processing ? 'Booking...' : 'Confirm booking'}
+                                </button>
+                                {filteredWashPackages.length === 0 && (
+                                    <p className="text-center text-sm text-slate-600">
+                                        No {form.data.vehicle_category} wash packages are available right now.
+                                    </p>
+                                )}
+                            </form>
+                        </aside>
+                    </div>
+                    <footer className="mt-10 border-t border-slate-200 py-5 text-center text-xs text-slate-600">
+                        Signed in as {customer.email} · Your appointments are private to your account.
+                    </footer>
+                </div>
+            </main>
+        </>
+    );
+}

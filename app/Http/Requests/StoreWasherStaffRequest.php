@@ -15,7 +15,10 @@ class StoreWasherStaffRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:2', 'max:255'],
+            'phone' => ['required', 'digits:11'],
+            'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['sometimes', 'required', 'in:available,busy,off_duty'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
         ];
     }
 

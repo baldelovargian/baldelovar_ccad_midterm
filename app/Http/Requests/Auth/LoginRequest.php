@@ -50,6 +50,19 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        $user = Auth::user();
+        if ($user?->approval_status !== 'approved') {
+            Auth::logout();
+
+            $message = $user?->approval_status === 'rejected'
+                ? 'Your registration was not approved. Please contact the administrator.'
+                : 'Your account is waiting for admin approval.';
+
+            throw ValidationException::withMessages([
+                'email' => $message,
+            ]);
+        }
     }
 
     /**

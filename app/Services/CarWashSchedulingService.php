@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Customer;
 use App\Models\ServiceJob;
-use App\Models\WashPackage;
 use App\Models\WasherStaff;
+use App\Models\WashPackage;
+use App\Notifications\BookingAssignedNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,15 +21,36 @@ class CarWashSchedulingService
      */
     public function paginate(?string $search, int $perPage = 10): LengthAwarePaginator
     {
-        return ServiceJob::with(['customer', 'washPackage', 'washerStaff'])
+        return ServiceJob::with([
+            'customer:id,name',
+            'washPackage:id,name,price',
+            'washerStaff:id,name,status',
+        ])
             ->when($search, function ($query, $search) {
-                $query->where('vehicle_plate', 'like', "%{$search}%")
-                    ->orWhereHas('customer', function ($q) use ($search) {
-                        $q->where('name', 'like', "%{$search}%");
-                    });
+                $query->where(function ($query) use ($search) {
+                    $query->where('vehicle_plate', 'like', "%{$search}%")
+                        ->orWhereHas('customer', function ($query) use ($search) {
+                            $query->where('name', 'like', "%{$search}%");
+                        });
+                });
             })
             ->latest()
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Get the related records needed to populate service-job forms.
+     *
+     * @return array{customers: Collection<int, Customer>, washPackages: Collection<int, WashPackage>, washerStaff: Collection<int, WasherStaff>}
+     */
+    public function formOptions(): array
+    {
+        return [
+            'customers' => Customer::query()->orderBy('name')->get(['id', 'name']),
+            'washPackages' => WashPackage::query()->orderBy('name')->get(['id', 'name', 'price']),
+            'washerStaff' => WasherStaff::query()->orderBy('name')->get(['id', 'name', 'status']),
+        ];
     }
 
     /**
@@ -70,7 +95,7 @@ class CarWashSchedulingService
             $addOnCost = $data['add_on_cost'] ?? 0.00;
             $grandTotal = $package->price + $addOnCost;
 
-            return ServiceJob::create([
+            $serviceJob = ServiceJob::create([
                 'customer_id' => $data['customer_id'],
                 'wash_package_id' => $data['wash_package_id'],
                 'washer_staff_id' => $data['washer_staff_id'],
@@ -82,6 +107,11 @@ class CarWashSchedulingService
                 'grand_total' => $grandTotal,
                 'service_status' => $data['service_status'] ?? 'pending',
             ]);
+
+            $serviceJob->load('washerStaff.user');
+            $serviceJob->washerStaff?->user?->notify(new BookingAssignedNotification($serviceJob));
+
+            return $serviceJob;
         });
     }
 
@@ -95,9 +125,11 @@ class CarWashSchedulingService
 
             $washerId = $data['washer_staff_id'] ?? $serviceJob->washer_staff_id;
             $bookingTime = $data['booking_time'] ?? $serviceJob->booking_time->toDateTimeString();
+            $isReassigning = isset($data['washer_staff_id'])
+                && (int) $washerId !== (int) $serviceJob->washer_staff_id;
 
             if (isset($data['washer_staff_id']) || isset($data['booking_time'])) {
-                $this->verifyWasherAvailability((int) $washerId, $bookingTime, $serviceJob->id);
+                $this->verifyWasherAvailability((int) $washerId, $bookingTime, $serviceJob->id, $isReassigning);
             }
 
             $packageId = $data['wash_package_id'] ?? $serviceJob->wash_package_id;
@@ -106,9 +138,16 @@ class CarWashSchedulingService
 
             $data['grand_total'] = $package->price + $addOnCost;
 
+            $previousWasherId = $serviceJob->washer_staff_id;
             $serviceJob->update($data);
+            $newWasherId = $serviceJob->washer_staff_id;
 
-            return $serviceJob->fresh();
+            if ($newWasherId && $newWasherId !== $previousWasherId) {
+                $serviceJob->load('washerStaff.user');
+                $serviceJob->washerStaff?->user?->notify(new BookingAssignedNotification($serviceJob));
+            }
+
+            return $serviceJob;
         });
     }
 
@@ -120,24 +159,27 @@ class CarWashSchedulingService
     /**
      * Verify washer staff availability within a 45-minute booking window.
      */
-    protected function verifyWasherAvailability(int $washerId, string $bookingTime, ?int $excludeJobId = null): void
-    {
+    protected function verifyWasherAvailability(
+        int $washerId,
+        string $bookingTime,
+        ?int $excludeJobId = null,
+        bool $requireAvailable = true
+    ): void {
         $staff = WasherStaff::findOrFail($washerId);
-        if ($staff->status === 'off_duty') {
+        if ($requireAvailable && $staff->status !== 'available') {
             throw ValidationException::withMessages([
-                'washer_staff_id' => 'The selected washer staff member is off-duty.',
+                'washer_staff_id' => 'Select a washer staff member who is currently available.',
             ]);
         }
 
         $query = ServiceJob::where('washer_staff_id', $washerId)
             ->where('service_status', '!=', 'cancelled')
-            ->when($excludeJobId, fn($q) => $q->where('id', '!=', $excludeJobId));
+            ->when($excludeJobId, fn ($q) => $q->where('id', '!=', $excludeJobId));
 
-        if (DB::getDriverName() === 'sqlite') {
-            $query->whereRaw('ABS((strftime(\'%s\', ?) - strftime(\'%s\', booking_time)) / 60.0) < 45', [$bookingTime]);
-        } else {
-            $query->whereRaw('ABS(TIMESTAMPDIFF(MINUTE, booking_time, ?)) < 45', [$bookingTime]);
-        }
+        $bookingAt = Carbon::parse($bookingTime);
+        $query
+            ->where('booking_time', '>', $bookingAt->copy()->subMinutes(45)->toDateTimeString())
+            ->where('booking_time', '<', $bookingAt->copy()->addMinutes(45)->toDateTimeString());
 
         if ($query->exists()) {
             throw ValidationException::withMessages([

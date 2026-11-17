@@ -17,13 +17,14 @@ class WashPackageController extends Controller
 
     public function index(Request $req): Response
     {
-        $search = $req->search;
+        $search = is_string($req->search) ? $req->search : null;
         $washPackages = $this->washPackageService->paginate($search, 10);
 
         return Inertia::render('wash-package/index', [
             'washPackages' => $washPackages,
+            'openForm' => $req->boolean('create'),
             'filters' => [
-                'search' => is_string($search) ? $search : '',
+                'search' => $search ?? '',
             ],
         ]);
     }
@@ -33,7 +34,7 @@ class WashPackageController extends Controller
      */
     public function create(): RedirectResponse
     {
-        return to_route('dashboard', ['create' => 'wash-package']);
+        return to_route('wash-packages.index', ['create' => 1]);
     }
 
     /**
@@ -45,7 +46,7 @@ class WashPackageController extends Controller
 
         $this->washPackageService->create($data);
 
-        return to_route('dashboard')->with('success', 'Wash package created successfully.');
+        return to_route('wash-packages.index')->with('success', 'Wash package created successfully.');
     }
 
     /**
@@ -73,7 +74,7 @@ class WashPackageController extends Controller
 
         $this->washPackageService->update($washPackage, $data);
 
-        return to_route('dashboard')->with('success', 'Wash package updated successfully.');
+        return to_route('wash-packages.index')->with('success', 'Wash package updated successfully.');
     }
 
     /**
@@ -83,6 +84,6 @@ class WashPackageController extends Controller
     {
         $this->washPackageService->delete($washPackage);
 
-        return to_route('dashboard')->with('success', 'Wash package deleted successfully.');
+        return to_route('wash-packages.index')->with('success', 'Wash package deleted successfully.');
     }
 }

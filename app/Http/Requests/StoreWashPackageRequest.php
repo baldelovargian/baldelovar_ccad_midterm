@@ -24,6 +24,7 @@ class StoreWashPackageRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:3', 'max:255', 'unique:wash_packages,name'],
+            'category' => ['required', 'in:car,motorcycle'],
             'price' => ['required', 'numeric', 'min:0'],
             'description' => ['nullable', 'string'],
         ];

@@ -17,13 +17,14 @@ class ServiceJobController extends Controller
 
     public function index(Request $req): Response
     {
-        $search = $req->search;
-        $serviceJobs = $this->carWashSchedulingService->paginate($search, 10);
+        $search = is_string($req->search) ? $req->search : null;
 
         return Inertia::render('service-job/index', [
-            'serviceJobs' => $serviceJobs,
+            'serviceJobs' => $this->carWashSchedulingService->paginate($search, 10),
+            'openForm' => $req->boolean('create'),
+            ...$this->carWashSchedulingService->formOptions(),
             'filters' => [
-                'search' => is_string($search) ? $search : '',
+                'search' => $search ?? '',
             ],
         ]);
     }
@@ -33,7 +34,7 @@ class ServiceJobController extends Controller
      */
     public function create(): RedirectResponse
     {
-        return to_route('dashboard', ['create' => 'service-job']);
+        return to_route('service-jobs.index', ['create' => 1]);
     }
 
     /**
@@ -45,7 +46,7 @@ class ServiceJobController extends Controller
 
         $this->carWashSchedulingService->createServiceJob($data);
 
-        return to_route('dashboard')->with('success', 'Service job scheduled successfully.');
+        return to_route('service-jobs.index')->with('success', 'Service job scheduled successfully.');
     }
 
     /**
@@ -73,7 +74,7 @@ class ServiceJobController extends Controller
 
         $this->carWashSchedulingService->updateServiceJob($serviceJob, $data);
 
-        return to_route('dashboard')->with('success', 'Service job updated successfully.');
+        return to_route('service-jobs.index')->with('success', 'Service job updated successfully.');
     }
 
     /**
@@ -83,6 +84,6 @@ class ServiceJobController extends Controller
     {
         $this->carWashSchedulingService->deleteServiceJob($serviceJob);
 
-        return to_route('dashboard')->with('success', 'Service job deleted successfully.');
+        return to_route('service-jobs.index')->with('success', 'Service job deleted successfully.');
     }
 }

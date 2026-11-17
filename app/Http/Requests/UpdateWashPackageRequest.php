@@ -31,6 +31,7 @@ class UpdateWashPackageRequest extends FormRequest
                 'max:255',
                 Rule::unique('wash_packages', 'name')->ignore($this->route('wash_package')),
             ],
+            'category' => ['required', 'in:car,motorcycle'],
             'price' => [
                 'required',
                 'numeric',

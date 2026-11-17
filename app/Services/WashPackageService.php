@@ -14,13 +14,16 @@ class WashPackageService
      */
     public function paginate(?string $search, int $perPage = 10): LengthAwarePaginator
     {
-        return WashPackage::with('serviceJobs')
+        return WashPackage::query()
             ->when($search, function ($query, $search) {
-                $query->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
+                $query->where(function ($query) use ($search) {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%");
+                });
             })
             ->latest()
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     /**
@@ -62,7 +65,7 @@ class WashPackageService
 
         DB::transaction(fn () => $washPackage->update($data));
 
-        return $washPackage->fresh();
+        return $washPackage;
     }
 
     public function delete(WashPackage $washPackage): void

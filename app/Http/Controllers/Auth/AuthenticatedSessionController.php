@@ -33,7 +33,14 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        $user = $request->user();
+        $destination = match ($user->role) {
+            'admin' => 'dashboard',
+            'staff' => $user->washerStaff ? 'staff-portal.index' : 'customer-portal.index',
+            default => 'customer-portal.index',
+        };
+
+        return redirect()->intended(route($destination, absolute: false));
     }
 
     /**

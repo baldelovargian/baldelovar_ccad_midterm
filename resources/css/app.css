@@ -10,6 +10,18 @@
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
+    --color-emerald-50: hsl(185 100% 96%);
+    --color-emerald-100: hsl(184 94% 91%);
+    --color-emerald-200: hsl(183 91% 82%);
+    --color-emerald-300: hsl(182 87% 68%);
+    --color-emerald-400: hsl(183 82% 55%);
+    --color-emerald-500: hsl(186 85% 43%);
+    --color-emerald-600: hsl(190 88% 36%);
+    --color-emerald-700: hsl(196 82% 29%);
+    --color-emerald-800: hsl(204 73% 23%);
+    --color-emerald-900: hsl(214 72% 16%);
+    --color-emerald-950: hsl(222 75% 10%);
+
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
@@ -77,74 +89,104 @@
 }
 
 :root {
-    --background: hsl(0, 0%, 100%);
-    --foreground: hsl(0, 0%, 3.9%);
+    --background: hsl(216, 40%, 97%);
+    --foreground: hsl(222, 47%, 11%);
     --card: hsl(0, 0%, 100%);
-    --card-foreground: hsl(0, 0%, 3.9%);
+    --card-foreground: hsl(222, 47%, 11%);
     --popover: hsl(0, 0%, 100%);
-    --popover-foreground: hsl(0, 0%, 3.9%);
-    --primary: hsl(0, 0%, 9%);
-    --primary-foreground: hsl(0, 0%, 98%);
-    --secondary: hsl(0, 0%, 96.1%);
-    --secondary-foreground: hsl(0, 0%, 9%);
-    --muted: hsl(0, 0%, 96.1%);
-    --muted-foreground: hsl(0, 0%, 45.1%);
-    --accent: hsl(0, 0%, 96.1%);
-    --accent-foreground: hsl(0, 0%, 9%);
+    --popover-foreground: hsl(222, 47%, 11%);
+    --primary: hsl(193, 91%, 35%);
+    --primary-foreground: hsl(0, 0%, 100%);
+    --secondary: hsl(210, 40%, 93%);
+    --secondary-foreground: hsl(222, 47%, 16%);
+    --muted: hsl(214, 36%, 94%);
+    --muted-foreground: hsl(215, 18%, 42%);
+    --accent: hsl(184, 85%, 93%);
+    --accent-foreground: hsl(196, 82%, 25%);
     --destructive: hsl(0, 84.2%, 60.2%);
     --destructive-foreground: hsl(0, 0%, 98%);
-    --border: hsl(0, 0%, 92.8%);
-    --input: hsl(0, 0%, 89.8%);
-    --ring: hsl(0, 0%, 3.9%);
-    --chart-1: hsl(12, 76%, 61%);
-    --chart-2: hsl(173, 58%, 39%);
-    --chart-3: hsl(197, 37%, 24%);
-    --chart-4: hsl(43, 74%, 66%);
-    --chart-5: hsl(27, 87%, 67%);
-    --radius: 0.5rem;
-    --sidebar-background: hsl(0, 0%, 98%);
-    --sidebar-foreground: hsl(240, 5.3%, 30%);
-    --sidebar-primary: hsl(0, 0%, 10%);
-    --sidebar-primary-foreground: hsl(0, 0%, 98%);
-    --sidebar-accent: hsl(0, 0%, 94%);
-    --sidebar-accent-foreground: hsl(0, 0%, 30%);
-    --sidebar-border: hsl(0, 0%, 91%);
-    --sidebar-ring: hsl(217.2, 91.2%, 59.8%);
+    --border: hsl(214, 28%, 87%);
+    --input: hsl(214, 28%, 84%);
+    --ring: hsl(190, 88%, 38%);
+    --chart-1: hsl(190, 88%, 38%);
+    --chart-2: hsl(215, 78%, 52%);
+    --chart-3: hsl(35, 92%, 55%);
+    --chart-4: hsl(267, 72%, 62%);
+    --chart-5: hsl(155, 65%, 42%);
+    --radius: 0.8rem;
+    --sidebar-background: hsl(222, 47%, 11%);
+    --sidebar-foreground: hsl(214, 32%, 91%);
+    --sidebar-primary: hsl(184, 85%, 58%);
+    --sidebar-primary-foreground: hsl(222, 47%, 11%);
+    --sidebar-accent: hsl(222, 37%, 18%);
+    --sidebar-accent-foreground: hsl(0, 0%, 100%);
+    --sidebar-border: hsl(222, 30%, 23%);
+    --sidebar-ring: hsl(184, 85%, 58%);
+}
+
+.auth-form-panel {
+    --background: hsl(0, 0%, 100%);
+    --foreground: hsl(222, 47%, 11%);
+    --card: hsl(0, 0%, 100%);
+    --card-foreground: hsl(222, 47%, 11%);
+    --primary: hsl(193, 91%, 35%);
+    --primary-foreground: hsl(0, 0%, 100%);
+    --muted: hsl(214, 36%, 94%);
+    --muted-foreground: hsl(215, 18%, 42%);
+    --accent: hsl(184, 85%, 93%);
+    --accent-foreground: hsl(196, 82%, 25%);
+    --border: hsl(214, 28%, 87%);
+    --input: hsl(214, 28%, 84%);
+    --ring: hsl(190, 88%, 38%);
+    --color-background: hsl(0, 0%, 100%);
+    --color-foreground: hsl(222, 47%, 11%);
+    --color-card: hsl(0, 0%, 100%);
+    --color-card-foreground: hsl(222, 47%, 11%);
+    --color-primary: hsl(193, 91%, 35%);
+    --color-primary-foreground: hsl(0, 0%, 100%);
+    --color-muted: hsl(214, 36%, 94%);
+    --color-muted-foreground: hsl(215, 18%, 42%);
+    --color-accent: hsl(184, 85%, 93%);
+    --color-accent-foreground: hsl(196, 82%, 25%);
+    --color-border: hsl(214, 28%, 87%);
+    --color-input: hsl(214, 28%, 84%);
+    --color-ring: hsl(190, 88%, 38%);
+    color: var(--foreground);
 }
 
 .dark {
-    --background: hsl(0, 0%, 3.9%);
-    --foreground: hsl(0, 0%, 98%);
-    --card: hsl(0, 0%, 3.9%);
-    --card-foreground: hsl(0, 0%, 98%);
-    --popover: hsl(0, 0%, 3.9%);
-    --popover-foreground: hsl(0, 0%, 98%);
-    --primary: hsl(0, 0%, 98%);
-    --primary-foreground: hsl(0, 0%, 9%);
-    --secondary: hsl(0, 0%, 14.9%);
-    --secondary-foreground: hsl(0, 0%, 98%);
-    --muted: hsl(0, 0%, 6.9%);
-    --muted-foreground: hsl(0, 0%, 63.9%);
-    --accent: hsl(0, 0%, 14.9%);
-    --accent-foreground: hsl(0, 0%, 98%);
+    --background: hsl(222, 47%, 7%);
+    --foreground: hsl(214, 32%, 93%);
+    --card: hsl(222, 40%, 10%);
+    --card-foreground: hsl(214, 32%, 93%);
+    --popover: hsl(222, 40%, 10%);
+    --popover-foreground: hsl(214, 32%, 93%);
+    --primary: hsl(184, 85%, 58%);
+    --primary-foreground: hsl(222, 47%, 11%);
+    --secondary: hsl(222, 30%, 16%);
+    --secondary-foreground: hsl(214, 32%, 93%);
+    --muted: hsl(222, 30%, 16%);
+    --muted-foreground: hsl(215, 18%, 68%);
+    --accent: hsl(190, 55%, 18%);
+    --accent-foreground: hsl(184, 85%, 78%);
     --destructive: hsl(0, 84%, 60%);
     --destructive-foreground: hsl(0, 0%, 98%);
-    --border: hsl(0, 0%, 14.9%);
-    --input: hsl(0, 0%, 14.9%);
-    --ring: hsl(0, 0%, 83.1%);
-    --chart-1: hsl(220, 70%, 50%);
-    --chart-2: hsl(160, 60%, 45%);
-    --chart-3: hsl(30, 80%, 55%);
-    --chart-4: hsl(280, 65%, 60%);
-    --chart-5: hsl(340, 75%, 55%);
-    --sidebar-background: hsl(0, 0%, 7%);
-    --sidebar-foreground: hsl(0, 0%, 80%);
-    --sidebar-primary: hsl(360, 100%, 100%);
-    --sidebar-primary-foreground: hsl(0, 0%, 100%);
-    --sidebar-accent: hsl(0, 0%, 15.9%);
-    --sidebar-accent-foreground: hsl(240, 4.8%, 95.9%);
-    --sidebar-border: hsl(0, 0%, 15.9%);
-    --sidebar-ring: hsl(217.2, 91.2%, 59.8%);
+    --border: hsl(222, 25%, 22%);
+    --input: hsl(222, 25%, 25%);
+    --ring: hsl(184, 85%, 58%);
+    --chart-1: hsl(184, 85%, 58%);
+    --chart-2: hsl(215, 78%, 65%);
+    --chart-3: hsl(35, 92%, 62%);
+    --chart-4: hsl(267, 72%, 70%);
+    --chart-5: hsl(155, 65%, 55%);
+    --sidebar-background: hsl(222, 47%, 8%);
+    --sidebar-foreground: hsl(214, 32%, 91%);
+    --sidebar-primary: hsl(184, 85%, 58%);
+    --sidebar-primary-foreground: hsl(222, 47%, 11%);
+    --sidebar-accent: hsl(222, 30%, 16%);
+    --sidebar-accent-foreground: hsl(214, 32%, 93%);
+    --sidebar-border: hsl(222, 25%, 22%);
+    --sidebar-ring: hsl(184, 85%, 58%);
 }
 
 @layer base {
@@ -154,5 +196,25 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+
+    :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea) {
+        @apply border-input bg-card text-foreground shadow-sm transition-colors;
+    }
+
+    :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea):focus-visible {
+        @apply border-primary ring-primary/10 ring-4 outline-none;
+    }
+
+    thead {
+        @apply bg-slate-50/80 dark:bg-slate-800/60;
+    }
+
+    tbody tr {
+        @apply transition-colors;
+    }
+
+    tbody tr:hover {
+        @apply bg-slate-50/80 dark:bg-slate-800/40;
     }
 }

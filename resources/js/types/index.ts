@@ -19,6 +19,7 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    items?: Omit<NavItem, 'items'>[];
 }
 
 export interface SharedData {
@@ -32,6 +33,7 @@ export interface User {
     id: number;
     name: string;
     email: string;
+    role: 'admin' | 'staff' | 'customer';
     avatar?: string;
     email_verified_at: string | null;
     created_at: string;

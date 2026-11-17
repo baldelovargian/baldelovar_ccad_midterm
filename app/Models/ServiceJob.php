@@ -16,11 +16,14 @@ class ServiceJob extends Model
         'washer_staff_id',
         'vehicle_plate',
         'vehicle_type',
+        'customer_latitude',
+        'customer_longitude',
+        'customer_location_address',
         'booking_time',
         'add_on_service',
         'add_on_cost',
         'grand_total',
-        'service_status'
+        'service_status',
     ];
 
     protected $casts = [
