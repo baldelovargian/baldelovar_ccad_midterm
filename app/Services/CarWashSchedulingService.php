@@ -34,7 +34,8 @@ class CarWashSchedulingService
                         });
                 });
             })
-            ->latest()
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->paginate($perPage)
             ->withQueryString();
     }
@@ -59,21 +60,15 @@ class CarWashSchedulingService
     public function sanitizeData(array $data): array
     {
         if (isset($data['vehicle_plate']) && is_string($data['vehicle_plate'])) {
-            $data['vehicle_plate'] = Str::upper(
-                trim(preg_replace('/\s+/u', ' ', strip_tags($data['vehicle_plate'])))
-            );
+            $data['vehicle_plate'] = Str::upper($this->sanitizeText($data['vehicle_plate']));
         }
 
         if (isset($data['vehicle_type']) && is_string($data['vehicle_type'])) {
-            $data['vehicle_type'] = trim(
-                preg_replace('/\s+/u', ' ', strip_tags($data['vehicle_type']))
-            );
+            $data['vehicle_type'] = $this->sanitizeText($data['vehicle_type']);
         }
 
         if (isset($data['add_on_service']) && is_string($data['add_on_service'])) {
-            $data['add_on_service'] = trim(
-                preg_replace('/\s+/u', ' ', strip_tags($data['add_on_service']))
-            );
+            $data['add_on_service'] = $this->sanitizeText($data['add_on_service']);
         }
 
         return $data;
@@ -121,6 +116,14 @@ class CarWashSchedulingService
     public function updateServiceJob(ServiceJob $serviceJob, array $data): ServiceJob
     {
         return DB::transaction(function () use ($serviceJob, $data) {
+            $serviceJob = ServiceJob::query()->lockForUpdate()->findOrFail($serviceJob->id);
+
+            if ($serviceJob->service_status === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'booking' => 'Cancelled bookings cannot be edited.',
+                ]);
+            }
+
             $data = $this->sanitizeData($data);
 
             $washerId = $data['washer_staff_id'] ?? $serviceJob->washer_staff_id;
@@ -154,6 +157,13 @@ class CarWashSchedulingService
     public function deleteServiceJob(ServiceJob $serviceJob): void
     {
         DB::transaction(fn () => $serviceJob->delete());
+    }
+
+    private function sanitizeText(string $value): string
+    {
+        $value = preg_replace('/\s+/u', ' ', strip_tags($value));
+
+        return trim(is_string($value) ? $value : '');
     }
 
     /**

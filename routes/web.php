@@ -56,6 +56,8 @@ Route::middleware(['auth', 'approved'])->group(function () {
             ->name('staff-portal.availability');
         Route::post('staff-portal/notifications/{notification}/read', [StaffPortalController::class, 'markNotificationRead'])
             ->name('staff-portal.notifications.read');
+        Route::delete('staff-portal/notifications/{notification}', [StaffPortalController::class, 'destroyNotification'])
+            ->name('staff-portal.notifications.destroy');
         Route::put('staff-portal/bookings/{serviceJob}/status', [StaffPortalController::class, 'updateStatus'])
             ->name('staff-portal.bookings.status');
     });

@@ -102,7 +102,8 @@ class WasherStaffService
     {
         foreach (['name', 'phone', 'description'] as $field) {
             if (isset($data[$field]) && is_string($data[$field])) {
-                $data[$field] = trim(preg_replace('/\s+/u', ' ', strip_tags($data[$field])));
+                $value = preg_replace('/\s+/u', ' ', strip_tags($data[$field]));
+                $data[$field] = trim(is_string($value) ? $value : '');
             }
         }
 

@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class RegistrationService
 {
     public function create(array $data): User
     {
-        $data['name'] = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])));
+        $data['name'] = $this->sanitizeText($data['name']);
+        $data['email'] = Str::lower(trim(strip_tags($data['email'])));
 
         return DB::transaction(function () use ($data) {
             $user = User::create([
@@ -57,5 +59,12 @@ class RegistrationService
         abort_unless($user->approval_status === 'pending', 404);
 
         $user->forceFill(['approval_status' => 'rejected'])->save();
+    }
+
+    private function sanitizeText(string $value): string
+    {
+        $value = preg_replace('/\s+/u', ' ', strip_tags($value));
+
+        return trim(is_string($value) ? $value : '');
     }
 }

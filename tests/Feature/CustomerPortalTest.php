@@ -60,6 +60,52 @@ class CustomerPortalTest extends TestCase
                 ->where('bookings.0.id', $booking->id));
     }
 
+    public function test_customer_appointments_and_history_are_split_by_status_and_newest_booking_first(): void
+    {
+        $user = User::factory()->create(['email' => 'customer@example.com']);
+        $customer = Customer::query()->create(['name' => $user->name, 'email' => $user->email]);
+        $package = WashPackage::query()->create(['name' => 'Express', 'price' => 20]);
+
+        $pending = $this->createBooking($customer, $package, 'PENDING 123');
+        $pending->update(['booking_time' => now()->addDay()]);
+        $inProgress = $this->createBooking($customer, $package, 'ACTIVE 123');
+        $inProgress->update([
+            'service_status' => 'in_progress',
+            'booking_time' => now()->addDays(2),
+        ]);
+        $completed = $this->createBooking($customer, $package, 'DONE 123');
+        $completed->update([
+            'service_status' => 'completed',
+            'booking_time' => now()->subDays(2),
+            'created_at' => now()->subDays(3),
+        ]);
+        $cancelled = $this->createBooking($customer, $package, 'CANCEL 123');
+        $cancelled->update([
+            'service_status' => 'cancelled',
+            'booking_time' => now()->subDay(),
+            'created_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('customer-portal.index', ['section' => 'appointments']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('activeSection', 'appointments')
+                ->has('bookings', 2)
+                ->where('bookings.0.id', $inProgress->id)
+                ->where('bookings.1.id', $pending->id)
+                ->where('summary.total', 4)
+                ->where('summary.upcoming', 2));
+
+        $this->get(route('customer-portal.index', ['section' => 'history']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('activeSection', 'history')
+                ->has('history', 2)
+                ->where('history.0.id', $cancelled->id)
+                ->where('history.1.id', $completed->id));
+    }
+
     public function test_customer_portal_paginates_bookings_and_keeps_global_summary(): void
     {
         $user = User::factory()->create(['email' => 'customer@example.com']);
@@ -244,7 +290,41 @@ class CustomerPortalTest extends TestCase
         $this->assertDatabaseCount('service_jobs', 0);
     }
 
-    public function test_customer_booking_appears_in_admin_service_jobs_as_unassigned(): void
+    public function test_customer_booking_enforces_plate_and_vehicle_type_length_limits(): void
+    {
+        $user = User::factory()->create();
+        $package = WashPackage::query()->create(['name' => 'Car wash', 'price' => 20]);
+
+        $this->actingAs($user)
+            ->post(route('customer-portal.bookings.store'), [
+                'name' => 'Customer',
+                'phone' => '09171234567',
+                'vehicle_category' => 'car',
+                'wash_package_id' => $package->id,
+                'vehicle_plate' => 'ABC 1234',
+                'vehicle_type' => str_repeat('T', 50),
+                'booking_time' => now()->addDays(2)->format('Y-m-d H:i:s'),
+            ])
+            ->assertRedirect(route('customer-portal.index'));
+
+        $this->assertDatabaseCount('service_jobs', 1);
+
+        $this->from(route('customer-portal.index'))
+            ->post(route('customer-portal.bookings.store'), [
+                'name' => 'Customer',
+                'phone' => '09171234567',
+                'vehicle_category' => 'car',
+                'wash_package_id' => $package->id,
+                'vehicle_plate' => 'ABC 12345',
+                'vehicle_type' => str_repeat('T', 51),
+                'booking_time' => now()->addDays(2)->format('Y-m-d H:i:s'),
+            ])
+            ->assertSessionHasErrors(['vehicle_plate', 'vehicle_type']);
+
+        $this->assertDatabaseCount('service_jobs', 1);
+    }
+
+    public function test_admin_lists_customer_bookings_first_come_first_served(): void
     {
         $customerUser = User::factory()->create(['email' => 'new-customer@example.com']);
         $package = WashPackage::query()->create(['name' => 'Premium', 'price' => 35]);
@@ -264,6 +344,13 @@ class CustomerPortalTest extends TestCase
             ->assertRedirect(route('customer-portal.index'));
 
         $job = ServiceJob::query()->firstOrFail();
+        $job->update(['created_at' => now()->subMinutes(2)]);
+        $customer = Customer::query()->where('email', $customerUser->email)->firstOrFail();
+        $laterBooking = $this->createBooking($customer, $package, 'FIRST 123');
+        $laterBooking->update([
+            'booking_time' => now()->addDay(),
+            'created_at' => now()->subMinute(),
+        ]);
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
@@ -271,14 +358,15 @@ class CustomerPortalTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('serviceJobs.data.0.id', $job->id)
+                ->where('serviceJobs.data.1.id', $laterBooking->id)
                 ->where('serviceJobs.data.0.customer_latitude', 14.5995)
                 ->where('serviceJobs.data.0.customer_longitude', 120.9842)
                 ->where('serviceJobs.data.0.washer_staff', null));
 
         $this->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('summary.serviceJobCount', 1)
-                ->where('summary.unassignedJobCount', 1));
+                ->where('summary.serviceJobCount', 2)
+                ->where('summary.unassignedJobCount', 2));
     }
 
     public function test_customer_cannot_cancel_another_customers_booking(): void
@@ -313,6 +401,36 @@ class CustomerPortalTest extends TestCase
             ->assertRedirect(route('customer-portal.index'));
 
         $this->assertSame('cancelled', $booking->fresh()->service_status);
+    }
+
+    public function test_admin_can_see_cancelled_bookings_but_cannot_edit_them(): void
+    {
+        $user = User::factory()->create(['email' => 'customer@example.com']);
+        $customer = Customer::query()->create([
+            'name' => $user->name,
+            'email' => $user->email,
+        ]);
+        $package = WashPackage::query()->create(['name' => 'Express', 'price' => 20]);
+        $booking = $this->createBooking($customer, $package);
+
+        $this->actingAs($user)
+            ->post(route('customer-portal.bookings.cancel', $booking))
+            ->assertRedirect(route('customer-portal.index'));
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('service-jobs.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('serviceJobs.data.0.id', $booking->id)
+                ->where('serviceJobs.data.0.service_status', 'cancelled'));
+
+        $this->from(route('service-jobs.index'))
+            ->put(route('service-jobs.update', $booking), ['vehicle_plate' => 'CHANGED 123'])
+            ->assertSessionHasErrors('booking');
+
+        $this->assertSame('cancelled', $booking->fresh()->service_status);
+        $this->assertSame('TEST 123', $booking->fresh()->vehicle_plate);
     }
 
     private function createBooking(Customer $customer, WashPackage $package, string $plate = 'TEST 123'): ServiceJob

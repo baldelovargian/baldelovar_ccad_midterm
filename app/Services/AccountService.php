@@ -3,39 +3,59 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AccountService
 {
     public function updateProfile(User $user, array $data): User
     {
-        $data['name'] = trim(preg_replace('/\s+/', ' ', $data['name']));
-        $user->fill($data);
+        $data = $this->sanitizeData($data);
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
+        return DB::transaction(function () use ($user, $data) {
+            $user->fill($data);
 
-        $user->save();
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
 
-        return $user;
+            $user->save();
+
+            return $user;
+        });
     }
 
     public function delete(User $user): void
     {
-        $user->delete();
+        DB::transaction(fn () => $user->delete());
     }
 
     public function updatePassword(User $user, string $password): void
     {
-        $user->update(['password' => $password]);
+        DB::transaction(fn () => $user->update(['password' => $password]));
     }
 
     public function resetPassword(User $user, string $password): void
     {
-        $user->forceFill([
+        DB::transaction(fn () => $user->forceFill([
             'password' => $password,
             'remember_token' => Str::random(60),
-        ])->save();
+        ])->save());
+    }
+
+    private function sanitizeData(array $data): array
+    {
+        foreach (['name', 'email'] as $field) {
+            if (isset($data[$field]) && is_string($data[$field])) {
+                $value = preg_replace('/\s+/u', ' ', strip_tags($data[$field]));
+                $data[$field] = trim(is_string($value) ? $value : '');
+            }
+        }
+
+            if (isset($data['email'])) {
+            $data['email'] = Str::lower($data['email']);
+        }
+
+        return $data;
     }
 }

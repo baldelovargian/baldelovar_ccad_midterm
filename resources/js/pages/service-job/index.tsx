@@ -99,7 +99,7 @@ function AssignWasher({ job, washerStaff }: { job: ServiceJob; washerStaff: Wash
                         </option>
                     ))}
                 </select>
-                <ErrorText message={form.errors.washer_staff_id ?? form.errors.booking_time} />
+                <ErrorText message={form.errors.washer_staff_id ?? form.errors.booking_time ?? form.errors.booking} />
             </div>
             <button
                 type="submit"
@@ -184,7 +184,7 @@ export default function ServiceJobIndex({ serviceJobs, customers, washPackages, 
                 <header className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-bold">Service Jobs</h1>
-                        <p className="text-sm text-slate-500">Schedule and manage car wash bookings.</p>
+                        <p className="text-sm text-slate-500">Schedule and manage car wash bookings. Jobs are listed first come, first served.</p>
                     </div>
                     <button
                         type="button"
@@ -336,7 +336,7 @@ export default function ServiceJobIndex({ serviceJobs, customers, washPackages, 
                         </div>
                     </form>
                 )}
-                <ErrorText message={form.errors.delete} />
+                <ErrorText message={form.errors.booking ?? form.errors.delete} />
 
                 <input
                     type="search"
@@ -407,10 +407,18 @@ export default function ServiceJobIndex({ serviceJobs, customers, washPackages, 
                                     <td className="p-3">${Number(job.grand_total).toFixed(2)}</td>
                                     <td className="p-3 capitalize">{job.service_status.replace('_', ' ')}</td>
                                     <td className="flex gap-3 p-3">
-                                        {!job.washer_staff && <AssignWasher job={job} washerStaff={washerStaff} />}
-                                        <button type="button" onClick={() => startEdit(job)} className="text-primary font-medium hover:underline">
-                                            Edit
-                                        </button>
+                                        {job.service_status !== 'cancelled' && (
+                                            <>
+                                                {!job.washer_staff && <AssignWasher job={job} washerStaff={washerStaff} />}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => startEdit(job)}
+                                                    className="text-primary font-medium hover:underline"
+                                                >
+                                                    Edit
+                                                </button>
+                                            </>
+                                        )}
                                         <button type="button" onClick={() => remove(job)} className="text-red-600 hover:underline">
                                             Delete
                                         </button>

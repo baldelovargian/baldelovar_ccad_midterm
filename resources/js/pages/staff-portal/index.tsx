@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Bell, CalendarDays, CarFront, Check, Clock3, MapPin } from 'lucide-react';
+import { Bell, CalendarDays, CarFront, Check, Clock3, MapPin, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 
 interface Booking {
@@ -48,6 +48,7 @@ function BookingCard({ booking }: { booking: Booking }) {
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
+        form.transform(() => ({ service_status: nextStatus ?? '' }));
         form.put(route('staff-portal.bookings.status', booking.id), { preserveScroll: true });
     };
 
@@ -195,6 +196,7 @@ export default function StaffPortal({ staff, linked, bookings, bookingPagination
                                 <div>
                                     <h2 className="text-xl font-semibold">Assigned appointments</h2>
                                     <p className="mt-1 text-sm text-slate-500">Update each job as you work through it.</p>
+                                </div>
                             </div>
                             <div className="space-y-3">
                                 {bookings.map((booking) => (
@@ -264,21 +266,37 @@ export default function StaffPortal({ staff, linked, bookings, bookingPagination
                                                 <p className="mt-1 text-xs text-slate-500">{formatDate(notification.created_at)}</p>
                                             </div>
                                         </div>
-                                        {!notification.read_at && (
+                                        <div className="flex items-center gap-4">
+                                            {!notification.read_at && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        router.post(
+                                                            route('staff-portal.notifications.read', notification.id),
+                                                            {},
+                                                            { preserveScroll: true },
+                                                        )
+                                                    }
+                                                    className="text-sm font-semibold text-emerald-800 hover:underline dark:text-emerald-300"
+                                                >
+                                                    Mark as read
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
-                                                onClick={() =>
-                                                    router.post(
-                                                        route('staff-portal.notifications.read', notification.id),
-                                                        {},
-                                                        { preserveScroll: true },
-                                                    )
-                                                }
-                                                className="text-sm font-semibold text-emerald-800 hover:underline dark:text-emerald-300"
+                                                onClick={() => {
+                                                    if (window.confirm('Delete this notification from your history?')) {
+                                                        router.delete(route('staff-portal.notifications.destroy', notification.id), {
+                                                            preserveScroll: true,
+                                                        });
+                                                    }
+                                                }}
+                                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300"
                                             >
-                                                Mark as read
+                                                <Trash2 className="size-4" />
+                                                Delete
                                             </button>
-                                        )}
+                                        </div>
                                     </article>
                                 ))}
                                 {notifications.length === 0 && (
@@ -287,7 +305,6 @@ export default function StaffPortal({ staff, linked, bookings, bookingPagination
                             </div>
                         </section>
                     </div>
-                </div>
             </main>
         </AppLayout>
     );

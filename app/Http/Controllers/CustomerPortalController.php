@@ -16,7 +16,15 @@ class CustomerPortalController extends Controller
 
     public function index(Request $request): Response
     {
-        return Inertia::render('customer-portal/index', $this->customerPortalService->dashboard($request->user()));
+        $section = $request->query('section', 'overview');
+        if (!in_array($section, ['overview', 'appointments', 'book', 'history'], true)) {
+            $section = 'overview';
+        }
+
+        return Inertia::render('customer-portal/index', [
+            ...$this->customerPortalService->dashboard($request->user()),
+            'activeSection' => $section,
+        ]);
     }
 
     public function store(StoreCustomerBookingRequest $request): RedirectResponse
@@ -32,4 +40,5 @@ class CustomerPortalController extends Controller
 
         return to_route('customer-portal.index')->with('success', 'Your booking has been cancelled.');
     }
+
 }

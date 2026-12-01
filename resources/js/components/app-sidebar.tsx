@@ -3,14 +3,14 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Car, LayoutGrid, Package, UserCheck, UserRound, Users } from 'lucide-react';
+import { Bell, CalendarDays, Car, Clock3, LayoutDashboard, Package, PlusCircle, UserCheck, UserRound, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const adminNavItems: NavItem[] = [
     {
         title: 'Dashboard',
         url: '/dashboard',
-        icon: LayoutGrid,
+        icon: LayoutDashboard,
     },
     {
         title: 'Wash Packages',
@@ -39,6 +39,41 @@ const adminNavItems: NavItem[] = [
     },
 ];
 
+const customerNavItems: NavItem[] = [
+    {
+        title: 'Overview',
+        url: '/customer-portal?section=overview',
+        icon: LayoutDashboard,
+    },
+    {
+        title: 'History',
+        url: '/customer-portal?section=history',
+        icon: Clock3,
+    },
+    {
+        title: 'Appointments',
+        url: '/customer-portal?section=appointments',
+        icon: CalendarDays,
+    },
+    {
+        title: 'Book a Wash',
+        url: '/customer-portal?section=book',
+        icon: PlusCircle,
+    },
+];
+
+const staffNavItems: NavItem[] = [
+    {
+        title: 'Overview',
+        url: '/staff-portal',
+        icon: LayoutDashboard,
+        items: [
+            { title: 'Assigned appointments', url: '#assigned-appointments', icon: CalendarDays },
+            { title: 'Notifications', url: '#assignment-notifications', icon: Bell },
+        ],
+    },
+];
+
 export function AppSidebar() {
     const { auth } = usePage<{ auth: { user: { role: string } | null } }>().props;
 
@@ -61,6 +96,8 @@ export function AppSidebar() {
 
             <SidebarContent>
                 {auth.user?.role === 'admin' && <NavMain items={adminNavItems} />}
+                {auth.user?.role === 'customer' && <NavMain items={customerNavItems} />}
+                {auth.user?.role === 'staff' && <NavMain items={staffNavItems} />}
             </SidebarContent>
 
             <SidebarFooter>

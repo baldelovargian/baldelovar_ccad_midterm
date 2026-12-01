@@ -27,7 +27,7 @@ class StoreCustomerBookingRequest extends FormRequest
             'phone' => ['required', 'digits:11'],
             'vehicle_category' => ['required', 'in:car,motorcycle'],
             'wash_package_id' => ['required', 'exists:wash_packages,id'],
-            'vehicle_plate' => ['required', 'string', 'min:2', 'max:20'],
+            'vehicle_plate' => ['required', 'string', 'min:2', 'max:8'],
             'vehicle_type' => ['required', 'string', 'max:50'],
             'location_latitude' => ['nullable', 'required_with:location_longitude', 'numeric', 'between:-90,90'],
             'location_longitude' => ['nullable', 'required_with:location_latitude', 'numeric', 'between:-180,180'],

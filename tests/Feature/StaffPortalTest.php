@@ -9,6 +9,7 @@ use App\Models\WasherStaff;
 use App\Models\WashPackage;
 use App\Services\CarWashSchedulingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -241,6 +242,55 @@ class StaffPortalTest extends TestCase
         $this->assertSame(1, $staffUser->notifications()->count());
         $this->assertSame($booking->id, $notification->data['service_job_id']);
         $this->assertSame('NOTIFY 123', $notification->data['vehicle_plate']);
+    }
+
+    public function test_staff_notifications_are_ordered_newest_first(): void
+    {
+        $staffUser = User::factory()->create(['role' => 'staff']);
+        $olderNotification = $staffUser->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test',
+            'data' => ['message' => 'Older update.'],
+            'created_at' => now()->subDay(),
+        ]);
+        $newerNotification = $staffUser->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test',
+            'data' => ['message' => 'New update.'],
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($staffUser)
+            ->get(route('staff-portal.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('notifications.0.id', $newerNotification->id)
+                ->where('notifications.1.id', $olderNotification->id));
+    }
+
+    public function test_staff_can_delete_only_their_own_notifications(): void
+    {
+        $staffUser = User::factory()->create(['role' => 'staff']);
+        $otherStaffUser = User::factory()->create(['role' => 'staff']);
+        $notification = $staffUser->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test',
+            'data' => ['message' => 'A booking was assigned to you.'],
+        ]);
+        $otherNotification = $otherStaffUser->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test',
+            'data' => ['message' => 'Private update.'],
+        ]);
+
+        $this->actingAs($staffUser)
+            ->delete(route('staff-portal.notifications.destroy', $otherNotification))
+            ->assertNotFound();
+        $this->assertDatabaseHas('notifications', ['id' => $otherNotification->id]);
+
+        $this->delete(route('staff-portal.notifications.destroy', $notification))
+            ->assertRedirect();
+        $this->assertDatabaseMissing('notifications', ['id' => $notification->id]);
     }
 
     public function test_reassignment_notifies_the_new_staff_account(): void

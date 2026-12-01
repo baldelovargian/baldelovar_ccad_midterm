@@ -19,9 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
             'approved' => EnsureAccountIsApproved::class,
         ]);
+        $middleware->trustProxies(at:'*');
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

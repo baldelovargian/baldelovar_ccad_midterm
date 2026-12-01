@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Customer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CustomerService
@@ -57,10 +58,21 @@ class CustomerService
     {
         foreach (['name', 'phone', 'email'] as $field) {
             if (isset($data[$field]) && is_string($data[$field])) {
-                $data[$field] = trim(preg_replace('/\s+/u', ' ', strip_tags($data[$field])));
+                $data[$field] = $this->sanitizeText($data[$field]);
             }
         }
 
+        if (isset($data['email'])) {
+            $data['email'] = Str::lower($data['email']);
+        }
+
         return $data;
+    }
+
+    private function sanitizeText(string $value): string
+    {
+        $value = preg_replace('/\s+/u', ' ', strip_tags($value));
+
+        return trim(is_string($value) ? $value : '');
     }
 }

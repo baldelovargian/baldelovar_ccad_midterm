@@ -26,6 +26,13 @@ class StaffPortalController extends Controller
         return back();
     }
 
+    public function destroyNotification(Request $request, string $notification): RedirectResponse
+    {
+        $this->staffPortalService->deleteNotification($request->user(), $notification);
+
+        return back();
+    }
+
     public function updateAvailability(UpdateStaffAvailabilityRequest $request): RedirectResponse
     {
         $this->staffPortalService->updateAvailability($request->user(), $request->validated('status'));

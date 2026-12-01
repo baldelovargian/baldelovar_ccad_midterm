@@ -96,6 +96,11 @@ class StaffPortalService
         $user->notifications()->whereKey($notificationId)->firstOrFail()->markAsRead();
     }
 
+    public function deleteNotification(User $user, string $notificationId): void
+    {
+        $user->notifications()->whereKey($notificationId)->firstOrFail()->delete();
+    }
+
     public function updateAvailability(User $user, string $status): void
     {
         DB::transaction(function () use ($user, $status) {

@@ -19,6 +19,8 @@ class CustomerPortalService
      *     washPackages: \Illuminate\Database\Eloquent\Collection,
      *     bookings: Collection,
      *     bookingPagination: array{previous: ?string, next: ?string},
+     *     history: Collection,
+     *     historyPagination: array{previous: ?string, next: ?string},
      *     summary: array{total: int, upcoming: int},
      *     nextBooking: ?string
      * }
@@ -36,26 +38,57 @@ class CustomerPortalService
             )
             ->first();
 
-        $bookings = $bookingQuery
-            ->with([
-                'washPackage:id,name',
-                'washerStaff:id,name,phone,description',
-            ])
+        $relations = [
+            'washPackage:id,name',
+            'washerStaff:id,name,phone,description',
+        ];
+        $columns = [
+            'id',
+            'vehicle_plate',
+            'vehicle_type',
+            'washer_staff_id',
+            'customer_latitude',
+            'customer_longitude',
+            'customer_location_address',
+            'booking_time',
+            'created_at',
+            'grand_total',
+            'service_status',
+            'wash_package_id',
+        ];
+
+        $bookings = (clone $bookingQuery)
+            ->whereIn('service_status', ['pending', 'in_progress'])
+            ->with($relations)
             ->orderByDesc('booking_time')
-            ->simplePaginate($perPage, [
-                'id',
-                'vehicle_plate',
-                'vehicle_type',
-                'washer_staff_id',
-                'customer_latitude',
-                'customer_longitude',
-                'customer_location_address',
-                'booking_time',
-                'grand_total',
-                'service_status',
-                'wash_package_id',
-            ], 'bookings_page')
+            ->simplePaginate($perPage, $columns, 'bookings_page')
             ->withQueryString();
+
+        $history = (clone $bookingQuery)
+            ->whereIn('service_status', ['completed', 'cancelled'])
+            ->with($relations)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->simplePaginate($perPage, $columns, 'history_page')
+            ->withQueryString();
+
+        $mapBooking = fn (ServiceJob $job) => [
+            'id' => $job->id,
+            'vehicle_plate' => $job->vehicle_plate,
+            'vehicle_type' => $job->vehicle_type,
+            'location_latitude' => $job->customer_latitude === null ? null : (float) $job->customer_latitude,
+            'location_longitude' => $job->customer_longitude === null ? null : (float) $job->customer_longitude,
+            'location_address' => $job->customer_location_address,
+            'booking_time' => $job->booking_time,
+            'grand_total' => $job->grand_total,
+            'service_status' => $job->service_status,
+            'wash_package' => $job->washPackage?->name,
+            'washer_staff' => $job->washerStaff ? [
+                'name' => $job->washerStaff->name,
+                'phone' => $job->washerStaff->phone,
+                'description' => $job->washerStaff->description,
+            ] : null,
+        ];
 
         $nextBooking = $customer
             ? $customer->serviceJobs()
@@ -73,26 +106,15 @@ class CustomerPortalService
             'washPackages' => WashPackage::query()
                 ->orderBy('price')
                 ->get(['id', 'name', 'price', 'description', 'category']),
-            'bookings' => $bookings->getCollection()->map(fn (ServiceJob $job) => [
-                'id' => $job->id,
-                'vehicle_plate' => $job->vehicle_plate,
-                'vehicle_type' => $job->vehicle_type,
-                'location_latitude' => $job->customer_latitude === null ? null : (float) $job->customer_latitude,
-                'location_longitude' => $job->customer_longitude === null ? null : (float) $job->customer_longitude,
-                'location_address' => $job->customer_location_address,
-                'booking_time' => $job->booking_time,
-                'grand_total' => $job->grand_total,
-                'service_status' => $job->service_status,
-                'wash_package' => $job->washPackage?->name,
-                'washer_staff' => $job->washerStaff ? [
-                    'name' => $job->washerStaff->name,
-                    'phone' => $job->washerStaff->phone,
-                    'description' => $job->washerStaff->description,
-                ] : null,
-            ]),
+            'bookings' => $bookings->getCollection()->map($mapBooking),
             'bookingPagination' => [
                 'previous' => $bookings->previousPageUrl(),
                 'next' => $bookings->nextPageUrl(),
+            ],
+            'history' => $history->getCollection()->map($mapBooking),
+            'historyPagination' => [
+                'previous' => $history->previousPageUrl(),
+                'next' => $history->nextPageUrl(),
             ],
             'summary' => [
                 'total' => (int) $summary->total,
@@ -155,16 +177,16 @@ class CustomerPortalService
 
     private function sanitizeData(array $data): array
     {
-        foreach (['name', 'phone', 'vehicle_type'] as $field) {
+        foreach (['name', 'phone', 'vehicle_type', 'location_address'] as $field) {
             if (isset($data[$field]) && is_string($data[$field])) {
-                $data[$field] = trim(preg_replace('/\s+/u', ' ', strip_tags($data[$field])));
+                $value = preg_replace('/\s+/u', ' ', strip_tags($data[$field]));
+                $data[$field] = trim(is_string($value) ? $value : '');
             }
         }
 
         if (isset($data['vehicle_plate']) && is_string($data['vehicle_plate'])) {
-            $data['vehicle_plate'] = Str::upper(
-                trim(preg_replace('/\s+/u', ' ', strip_tags($data['vehicle_plate'])))
-            );
+            $value = preg_replace('/\s+/u', ' ', strip_tags($data['vehicle_plate']));
+            $data['vehicle_plate'] = Str::upper(trim(is_string($value) ? $value : ''));
         }
 
         return $data;

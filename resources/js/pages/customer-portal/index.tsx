@@ -1,5 +1,15 @@
+import AppLayout from '@/layouts/app-layout';
+import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CalendarDays, CarFront, CheckCircle2, Clock3, Droplets, LogOut, MapPin, Sparkles } from 'lucide-react';
+import {
+    CalendarDays,
+    CarFront,
+    CheckCircle2,
+    Clock3,
+    MapPin,
+    Sparkles,
+    UserRound,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 interface Customer {
@@ -34,10 +44,15 @@ interface Props {
     customer: Customer;
     washPackages: WashPackage[];
     bookings: Booking[];
+    history: Booking[];
     bookingPagination: { previous: string | null; next: string | null };
+    historyPagination: { previous: string | null; next: string | null };
     summary: { total: number; upcoming: number };
     nextBooking: string | null;
+    activeSection: 'overview' | 'appointments' | 'book' | 'history';
 }
+
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Customer Portal', href: '/customer-portal' }];
 
 function formatCurrency(value: string | number): string {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
@@ -58,10 +73,19 @@ function statusStyle(status: Booking['service_status']): string {
     return 'bg-amber-50 text-amber-700';
 }
 
-export default function CustomerPortal({ customer, washPackages, bookings, bookingPagination, summary, nextBooking }: Props) {
+export default function CustomerPortal({
+    customer,
+    washPackages,
+    bookings,
+    history,
+    bookingPagination,
+    historyPagination,
+    summary,
+    nextBooking,
+    activeSection,
+}: Props) {
     const [successMessage, setSuccessMessage] = useState('');
     const [locationMessage, setLocationMessage] = useState('');
-    const logoutForm = useForm({});
     const form = useForm({
         name: customer.name,
         phone: customer.phone,
@@ -135,48 +159,16 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
     };
 
     return (
-        <>
+        <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Customer portal" />
-            <main className="min-h-screen bg-slate-50 text-slate-900">
-                <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6 lg:px-8">
-                    <header className="sticky top-0 z-30 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 py-4 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-                        <a href="/customer-portal" className="flex items-center gap-3">
-                            <span className="bg-primary text-primary-foreground flex size-11 items-center justify-center rounded-2xl shadow-lg shadow-cyan-900/15">
-                                <Droplets className="size-6" />
-                            </span>
-                            <span>
-                                <span className="block text-lg font-bold tracking-tight">FreshLane</span>
-                                <span className="block text-xs text-slate-600">CUSTOMER PORTAL</span>
-                            </span>
-                        </a>
-                        <nav aria-label="Customer portal" className="order-last flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:w-auto">
-                            <a href="#overview" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950">
-                                Overview
-                            </a>
-                            <a href="#appointments" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950">
-                                Appointments
-                            </a>
-                            <a href="#book" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950">
-                                Book a wash
-                            </a>
-                        </nav>
-                        <div className="flex items-center gap-3">
-                            <div className="hidden text-right sm:block">
-                                <p className="text-sm font-semibold text-slate-900">{customer.name}</p>
-                                <p className="text-xs text-slate-600">{customer.email}</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => logoutForm.post(route('logout'))}
-                                disabled={logoutForm.processing}
-                                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-                            >
-                                <LogOut className="size-4" /> Sign out
-                            </button>
-                        </div>
-                    </header>
-
-                    <section id="overview" className="relative scroll-mt-28 overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 px-6 py-10 text-white shadow-xl shadow-slate-900/10 sm:px-10 sm:py-12">
+            <main className="min-h-full flex-1 bg-slate-50 p-5 text-slate-900 sm:p-8">
+                <div className="mx-auto max-w-7xl">
+                    {activeSection === 'overview' && (
+                        <>
+                    <section
+                        id="overview"
+                        className="relative scroll-mt-36 overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 px-6 py-10 text-white shadow-xl shadow-slate-900/10 sm:px-10 sm:py-12"
+                    >
                         <div className="absolute -top-20 -right-10 size-72 rounded-full border-[40px] border-white/[0.06]" />
                         <div className="absolute right-1/4 bottom-[-8rem] size-72 rounded-full bg-cyan-400/10 blur-3xl" />
                         <div className="relative max-w-2xl">
@@ -189,26 +181,36 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                             <p className="mt-3 max-w-xl leading-7 text-slate-200">
                                 Book your next wash in just a few steps. Keep track of appointments and service updates, all in one place.
                             </p>
-                            <a
-                                href="#book"
+                            <Link
+                                href="/customer-portal?section=book"
                                 className="mt-6 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:bg-cyan-200"
                             >
                                 <CalendarDays className="size-4" /> Book a wash
-                            </a>
+                            </Link>
                         </div>
                         <div className="absolute right-12 bottom-8 hidden text-cyan-300/25 md:block">
                             <CarFront className="size-40" strokeWidth={1} />
                         </div>
                     </section>
 
-                    {successMessage && (
-                        <p
-                            role="status"
-                            className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-                        >
-                            {successMessage}
-                        </p>
-                    )}
+                    <section aria-label="Customer account details" className="mt-6 grid gap-4 sm:grid-cols-3">
+                        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <p className="flex items-center gap-2 text-sm font-medium text-slate-500">
+                                <UserRound className="size-4" /> Customer name
+                            </p>
+                            <p className="mt-2 font-semibold text-slate-950">{customer.name}</p>
+                        </article>
+                        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <p className="text-sm font-medium text-slate-500">Phone number</p>
+                            <p className="mt-2 font-semibold text-slate-950">{customer.phone || 'Not provided'}</p>
+                        </article>
+                        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <p className="text-sm font-medium text-slate-500">Email address</p>
+                            <p className="mt-2 truncate font-semibold text-slate-950" title={customer.email}>
+                                {customer.email}
+                            </p>
+                        </article>
+                    </section>
 
                     <section className="mt-6 grid gap-4 sm:grid-cols-3">
                         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -224,9 +226,94 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                             <p className="mt-2 text-base font-semibold text-slate-950">{nextBooking ? formatDate(nextBooking) : 'Not booked yet'}</p>
                         </article>
                     </section>
+                        </>
+                    )}
 
-                    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.8fr)]">
-                        <section id="appointments" className="scroll-mt-28">
+                    {successMessage && (
+                        <p
+                            role="status"
+                            className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+                        >
+                            {successMessage}
+                        </p>
+                    )}
+
+                    {activeSection === 'history' && (
+                        <section className="mx-auto mt-2 max-w-4xl" aria-labelledby="booking-history-heading">
+                            <div className="mb-4">
+                                <h1 id="booking-history-heading" className="text-2xl font-semibold tracking-tight">
+                                    Booking history
+                                </h1>
+                                <p className="mt-1 text-sm text-slate-600">Completed and cancelled appointments are kept here.</p>
+                            </div>
+                            <div className="space-y-3">
+                                {history.map((booking) => (
+                                    <article
+                                        key={booking.id}
+                                        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                                    >
+                                        <div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <h2 className="font-semibold">{booking.wash_package ?? 'Car wash'}</h2>
+                                                <span
+                                                    className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle(booking.service_status)}`}
+                                                >
+                                                    {booking.service_status.replace('_', ' ')}
+                                                </span>
+                                            </div>
+                                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                                                <CarFront className="size-4 text-slate-500" /> {booking.vehicle_type} · {booking.vehicle_plate}
+                                            </p>
+                                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                                                <Clock3 className="size-4 text-slate-500" /> {formatDate(booking.booking_time)}
+                                            </p>
+                                        </div>
+                                        <p className="font-semibold">{formatCurrency(booking.grand_total)}</p>
+                                    </article>
+                                ))}
+                                {history.length === 0 && (
+                                    <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+                                        Completed or cancelled appointments will appear here.
+                                    </p>
+                                )}
+                            </div>
+                            {(historyPagination.previous || historyPagination.next) && (
+                                <nav className="mt-4 flex justify-between" aria-label="Booking history pages">
+                                    {historyPagination.previous ? (
+                                        <Link
+                                            href={historyPagination.previous}
+                                            preserveScroll
+                                            className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+                                        >
+                                            Newer history
+                                        </Link>
+                                    ) : (
+                                        <span />
+                                    )}
+                                    {historyPagination.next && (
+                                        <Link
+                                            href={historyPagination.next}
+                                            preserveScroll
+                                            className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+                                        >
+                                            Older history
+                                        </Link>
+                                    )}
+                                </nav>
+                            )}
+                        </section>
+                    )}
+
+                    {(activeSection === 'appointments' || activeSection === 'book') && (
+                        <div
+                            className={
+                                activeSection === 'appointments'
+                                    ? 'mt-2 max-w-4xl'
+                                    : 'mx-auto mt-2 max-w-3xl'
+                            }
+                        >
+                            {activeSection === 'appointments' && (
+                        <section id="appointments" className="scroll-mt-36">
                             <div className="mb-4">
                                 <h2 className="text-xl font-semibold tracking-tight">Your appointments</h2>
                                 <p className="mt-1 text-sm text-slate-600">See your booking details and current service status.</p>
@@ -320,8 +407,10 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                         <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
                                             <CalendarDays className="size-6" />
                                         </span>
-                                        <h3 className="mt-4 font-semibold">No appointments yet</h3>
-                                        <p className="mt-1 text-sm text-slate-600">Your bookings will appear here once you schedule a wash.</p>
+                                        <h3 className="mt-4 font-semibold">No unfinished appointments</h3>
+                                        <p className="mt-1 text-sm text-slate-600">
+                                            Your pending and in-progress bookings will appear here.
+                                        </p>
                                     </div>
                                 )}
                             </div>
@@ -350,14 +439,20 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                 </nav>
                             )}
                         </section>
-
-                        <aside id="book" className="scroll-mt-28 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/[0.04] sm:p-6">
+                            )}
+                            {activeSection === 'book' && (
+                        <aside
+                            id="book"
+                            className="scroll-mt-36 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/[0.04] sm:p-6"
+                        >
                             <div>
                                 <p className="text-sm font-semibold text-emerald-700">SCHEDULE A VISIT</p>
                                 <h2 className="mt-1 text-xl font-semibold tracking-tight">Book a wash</h2>
                                 <p className="mt-1 text-sm text-slate-600">Choose a package and tell us about your vehicle.</p>
                             </div>
                             <form onSubmit={submit} className="mt-5 space-y-4">
+                                <fieldset className="rounded-xl border border-slate-200 p-4">
+                                    <legend className="px-2 text-sm font-semibold text-slate-800">Customer details</legend>
                                 <label className="block text-sm font-medium">
                                     Name
                                     <input
@@ -383,16 +478,19 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                     <span className="text-xs font-normal text-slate-600">Enter exactly 11 digits.</span>
                                     <ErrorText message={form.errors.phone} />
                                 </label>
+                                </fieldset>
+                                <fieldset className="space-y-4 rounded-xl border border-slate-200 p-4">
+                                    <legend className="px-2 text-sm font-semibold text-slate-800">Vehicle and package</legend>
                                 <label className="block text-sm font-medium">
                                     Vehicle category
                                     <select
                                         required
                                         value={form.data.vehicle_category}
                                         onChange={(event) => selectVehicleCategory(event.target.value as 'car' | 'motorcycle')}
-                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-900 transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:bg-white dark:text-slate-900"
                                     >
-                                        <option value="car">Car</option>
-                                        <option value="motorcycle">Motorcycle</option>
+                                        <option className="bg-white text-slate-900" value="car">Car</option>
+                                        <option className="bg-white text-slate-900" value="motorcycle">Motorcycle</option>
                                     </select>
                                 </label>
                                 <label className="block text-sm font-medium">
@@ -401,11 +499,11 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                         required
                                         value={form.data.wash_package_id}
                                         onChange={(event) => form.setData('wash_package_id', event.target.value)}
-                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-900 transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:bg-white dark:text-slate-900"
                                     >
-                                        <option value="">Select a package</option>
+                                        <option className="bg-white text-slate-900" value="">Select a package</option>
                                         {filteredWashPackages.map((washPackage) => (
-                                            <option key={washPackage.id} value={washPackage.id}>
+                                            <option className="bg-white text-slate-900" key={washPackage.id} value={washPackage.id}>
                                                 {washPackage.name} — {formatCurrency(washPackage.price)}
                                             </option>
                                         ))}
@@ -426,12 +524,16 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                         </p>
                                     </section>
                                 )}
+                                </fieldset>
+                                <fieldset className="space-y-4 rounded-xl border border-slate-200 p-4">
+                                    <legend className="px-2 text-sm font-semibold text-slate-800">Appointment details</legend>
                                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                     <label className="block text-sm font-medium">
                                         Vehicle type
                                         <input
                                             required
                                             placeholder="e.g. Sedan"
+                                            maxLength={50}
                                             value={form.data.vehicle_type}
                                             onChange={(event) => form.setData('vehicle_type', event.target.value)}
                                             className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
@@ -443,6 +545,7 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                         <input
                                             required
                                             placeholder="ABC 123"
+                                            maxLength={8}
                                             value={form.data.vehicle_plate}
                                             onChange={(event) => form.setData('vehicle_plate', event.target.value)}
                                             className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
@@ -462,6 +565,7 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                     />
                                     <ErrorText message={form.errors.booking_time} />
                                 </label>
+                                </fieldset>
                                 <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                                     <h3 className="flex items-center gap-2 text-sm font-semibold">
                                         <MapPin className="size-4 text-emerald-700" /> Share pickup location (optional)
@@ -544,12 +648,14 @@ export default function CustomerPortal({ customer, washPackages, bookings, booki
                                 )}
                             </form>
                         </aside>
-                    </div>
+                            )}
+                        </div>
+                    )}
                     <footer className="mt-10 border-t border-slate-200 py-5 text-center text-xs text-slate-600">
                         Signed in as {customer.email} · Your appointments are private to your account.
                     </footer>
                 </div>
             </main>
-        </>
+        </AppLayout>
     );
 }

@@ -32,15 +32,11 @@ class WashPackageService
     public function sanitizeData(array $data): array
     {
         if (isset($data['name']) && is_string($data['name'])) {
-            $data['name'] = trim(
-                preg_replace('/\s+/u', ' ', strip_tags($data['name']))
-            );
+            $data['name'] = $this->sanitizeText($data['name']);
         }
 
         if (isset($data['description']) && is_string($data['description'])) {
-            $data['description'] = trim(
-                preg_replace('/\s+/u', ' ', strip_tags($data['description']))
-            );
+            $data['description'] = $this->sanitizeText($data['description']);
         }
 
         return $data;
@@ -79,5 +75,12 @@ class WashPackageService
 
             $washPackage->delete();
         });
+    }
+
+    private function sanitizeText(string $value): string
+    {
+        $value = preg_replace('/\s+/u', ' ', strip_tags($value));
+
+        return trim(is_string($value) ? $value : '');
     }
 }
