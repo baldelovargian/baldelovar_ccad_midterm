@@ -22,7 +22,15 @@ class DatabaseSeeder extends Seeder
             'password' => 'password',
             'role' => 'admin',
         ]);
+        
 
         $admin->update(['role' => 'admin']);
+
+
+        $user = \App\Models\User::where('email', 'test@example.com')->where('role', 'admin')->first();
+        $user?->only(['email', 'role', 'approval_status']);
+
+        $password = readline('New password: ');
+        $user->forceFill(['password' => \Illuminate\Support\Facades\Hash::make($password)])->save();
     }
 }
