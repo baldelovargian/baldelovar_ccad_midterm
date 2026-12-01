@@ -15,14 +15,13 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        $admin = User::query()->firstOrCreate([
-            'email' => 'test@example.com',
-        ], [
-            'name' => 'Test User',
-            'password' => 'password',
-            'role' => 'admin',
-        ]);
-        $admin->update(['role' => 'admin']);
-
+        $admin = User::updateOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'name' => 'Admin',
+                'password' => '123123123',
+                'role' => 'admin',
+            ]
+        );
     }
 }
