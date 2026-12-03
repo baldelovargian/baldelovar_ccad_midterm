@@ -48,6 +48,11 @@ class RegistrationService
     public function approve(User $user): void
     {
         abort_if($user->role === 'admin', 404);
+
+        if ($user->approval_status === 'approved') {
+            return;
+        }
+
         abort_unless(in_array($user->approval_status, ['pending', 'rejected'], true), 404);
 
         $user->forceFill(['approval_status' => 'approved'])->save();
