@@ -50,4 +50,11 @@ class StaffPortalController extends Controller
 
         return to_route('staff-portal.index')->with('success', 'Booking status updated.');
     }
+
+    public function recordCashPayment(Request $request, ServiceJob $serviceJob): RedirectResponse
+    {
+        $this->staffPortalService->recordCashPayment($request->user(), $serviceJob);
+
+        return to_route('staff-portal.index')->with('success', 'Cash payment recorded for this booking.');
+    }
 }

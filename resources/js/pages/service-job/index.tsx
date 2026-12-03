@@ -37,6 +37,8 @@ interface ServiceJob {
     add_on_cost: string | number;
     grand_total: string | number;
     service_status: string;
+    payment_status: 'unpaid' | 'paid';
+    collected_by?: { id: number; name: string } | null;
     customer?: Customer;
     wash_package?: WashPackage;
     washer_staff?: WasherStaff | null;
@@ -356,6 +358,7 @@ export default function ServiceJobIndex({ serviceJobs, customers, washPackages, 
                                 <th className="p-3">Washer</th>
                                 <th className="p-3">Booking time</th>
                                 <th className="p-3">Total</th>
+                                <th className="p-3">Payment</th>
                                 <th className="p-3">Status</th>
                                 <th className="p-3">Actions</th>
                             </tr>
@@ -405,8 +408,25 @@ export default function ServiceJobIndex({ serviceJobs, customers, washPackages, 
                                     </td>
                                     <td className="p-3">{new Date(job.booking_time).toLocaleString()}</td>
                                     <td className="p-3">${Number(job.grand_total).toFixed(2)}</td>
+                                    <td className="p-3 capitalize">
+                                        {job.payment_status}
+                                        {job.payment_status === 'paid' && (
+                                            <span className="block text-xs text-slate-500">
+                                                Cash{job.collected_by ? ` received by ${job.collected_by.name}` : ''}
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="p-3 capitalize">{job.service_status.replace('_', ' ')}</td>
                                     <td className="flex gap-3 p-3">
+                                        {job.service_status === 'completed' && job.payment_status === 'unpaid' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => router.patch(route('service-jobs.mark-paid', job.id), {}, { preserveScroll: true })}
+                                                className="text-green-700 hover:underline"
+                                            >
+                                                Record cash payment
+                                            </button>
+                                        )}
                                         {job.service_status !== 'cancelled' && (
                                             <>
                                                 {!job.washer_staff && <AssignWasher job={job} washerStaff={washerStaff} />}
@@ -427,7 +447,7 @@ export default function ServiceJobIndex({ serviceJobs, customers, washPackages, 
                             ))}
                             {serviceJobs.data.length === 0 && (
                                 <tr>
-                                    <td colSpan={9} className="p-5 text-center text-slate-500">
+                                    <td colSpan={10} className="p-5 text-center text-slate-500">
                                         No service jobs found.
                                     </td>
                                 </tr>

@@ -40,6 +40,7 @@ Route::middleware(['auth', 'approved'])->group(function () {
         Route::put('washer-staff/{washerStaff}', [WasherStaffController::class, 'update'])->name('washer-staff.update');
         Route::delete('washer-staff/{washerStaff}', [WasherStaffController::class, 'destroy'])->name('washer-staff.destroy');
 
+        Route::patch('service-jobs/{serviceJob}/payment', [ServiceJobController::class, 'markPaid'])->name('service-jobs.mark-paid');
         Route::resource('wash-packages', WashPackageController::class);
         Route::resource('service-jobs', ServiceJobController::class);
     });
@@ -60,6 +61,8 @@ Route::middleware(['auth', 'approved'])->group(function () {
             ->name('staff-portal.notifications.destroy');
         Route::put('staff-portal/bookings/{serviceJob}/status', [StaffPortalController::class, 'updateStatus'])
             ->name('staff-portal.bookings.status');
+        Route::patch('staff-portal/bookings/{serviceJob}/payment', [StaffPortalController::class, 'recordCashPayment'])
+            ->name('staff-portal.bookings.payment');
     });
 });
 

@@ -54,6 +54,9 @@ class CustomerPortalService
             'created_at',
             'grand_total',
             'service_status',
+            'payment_status',
+            'payment_method',
+            'paid_at',
             'wash_package_id',
         ];
 
@@ -82,6 +85,9 @@ class CustomerPortalService
             'booking_time' => $job->booking_time,
             'grand_total' => $job->grand_total,
             'service_status' => $job->service_status,
+            'payment_status' => $job->payment_status,
+            'payment_method' => $job->payment_method,
+            'paid_at' => $job->paid_at,
             'wash_package' => $job->washPackage?->name,
             'washer_staff' => $job->washerStaff ? [
                 'name' => $job->washerStaff->name,

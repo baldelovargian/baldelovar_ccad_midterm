@@ -8,6 +8,7 @@ use App\Models\ServiceJob;
 use App\Services\CarWashSchedulingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -75,6 +76,26 @@ class ServiceJobController extends Controller
         $this->carWashSchedulingService->updateServiceJob($serviceJob, $data);
 
         return to_route('service-jobs.index')->with('success', 'Service job updated successfully.');
+    }
+
+    public function markPaid(Request $request, ServiceJob $serviceJob): RedirectResponse
+    {
+        if ($serviceJob->service_status !== 'completed') {
+            throw ValidationException::withMessages([
+                'payment' => 'Only completed bookings can be marked as paid.',
+            ]);
+        }
+
+        if ($serviceJob->payment_status !== 'paid') {
+            $serviceJob->update([
+                'payment_status' => 'paid',
+                'payment_method' => 'cash',
+                'paid_at' => now(),
+                'collected_by_user_id' => $request->user()->id,
+            ]);
+        }
+
+        return to_route('service-jobs.index')->with('success', 'Cash payment recorded.');
     }
 
     /**

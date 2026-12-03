@@ -17,8 +17,8 @@ class DashboardService
                 'COUNT(*) AS service_job_count, '.
                 'SUM(CASE WHEN service_status = ? THEN 1 ELSE 0 END) AS pending_job_count, '.
                 'SUM(CASE WHEN service_status = ? AND washer_staff_id IS NULL THEN 1 ELSE 0 END) AS unassigned_job_count, '.
-                'COALESCE(SUM(grand_total), 0) AS total_revenue',
-                ['pending', 'pending']
+                'COALESCE(SUM(CASE WHEN payment_status = ? THEN grand_total ELSE 0 END), 0) AS total_revenue',
+                ['pending', 'pending', 'paid']
             )
             ->first();
 

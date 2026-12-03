@@ -10,7 +10,8 @@ import {
     Sparkles,
     UserRound,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Map, MapControls, MapMarker, MarkerContent, useMap } from '@/components/ui/map';
 
 interface Customer {
     name: string;
@@ -36,6 +37,8 @@ interface Booking {
     booking_time: string;
     grand_total: string | number;
     service_status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+    payment_status: 'unpaid' | 'paid';
+    payment_method: string | null;
     wash_package: string | null;
     washer_staff: { name: string; phone: string | null; description: string | null } | null;
 }
@@ -73,6 +76,40 @@ function statusStyle(status: Booking['service_status']): string {
     return 'bg-amber-50 text-amber-700';
 }
 
+function PickupMapInteractions({
+    latitude,
+    longitude,
+    onSelect,
+}: {
+    latitude: number | null;
+    longitude: number | null;
+    onSelect: (location: { latitude: number; longitude: number }) => void;
+}) {
+    const { map } = useMap();
+    const onSelectRef = useRef(onSelect);
+    onSelectRef.current = onSelect;
+
+    useEffect(() => {
+        if (!map) return;
+
+        const handleClick = (event: { lngLat: { lat: number; lng: number } }) => {
+            onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+        };
+        map.on('click', handleClick);
+        return () => {
+            map.off('click', handleClick);
+        };
+    }, [map]);
+
+    useEffect(() => {
+        if (map && latitude !== null && longitude !== null) {
+            map.flyTo({ center: [longitude, latitude], zoom: 15 });
+        }
+    }, [latitude, longitude, map]);
+
+    return null;
+}
+
 export default function CustomerPortal({
     customer,
     washPackages,
@@ -98,16 +135,31 @@ export default function CustomerPortal({
         location_address: '',
         booking_time: '',
     });
+    const autoLocationRequestStarted = useRef(false);
+    const userSelectedLocation = useRef(false);
+    const setFormData = form.setData;
     const filteredWashPackages = washPackages.filter((washPackage) => washPackage.category === form.data.vehicle_category);
     const selectedWashPackage = filteredWashPackages.find((washPackage) => String(washPackage.id) === form.data.wash_package_id);
+
+    const selectPickupLocation = (location: { latitude: number; longitude: number }) => {
+        userSelectedLocation.current = true;
+        form.setData((currentData) => ({
+            ...currentData,
+            location_latitude: location.latitude,
+            location_longitude: location.longitude,
+            location_address: '',
+        }));
+        setLocationMessage('This map location will be shared with the admin and the washer assigned to this booking.');
+    };
 
     const selectVehicleCategory = (category: 'car' | 'motorcycle') => {
         form.setData((currentData) => ({ ...currentData, vehicle_category: category, wash_package_id: '' }));
         form.clearErrors('wash_package_id');
     };
 
-    const shareLocation = () => {
-        setLocationMessage('');
+    const shareLocation = useCallback((automatic = false) => {
+        setLocationMessage(automatic ? 'Detecting your current location...' : '');
+        if (!automatic) userSelectedLocation.current = true;
         if (!navigator.geolocation) {
             setLocationMessage('Location sharing is not available in this browser.');
             return;
@@ -115,7 +167,8 @@ export default function CustomerPortal({
 
         navigator.geolocation.getCurrentPosition(
             (position) => {
-                form.setData((currentData) => ({
+                if (automatic && userSelectedLocation.current) return;
+                setFormData((currentData) => ({
                     ...currentData,
                     location_latitude: position.coords.latitude,
                     location_longitude: position.coords.longitude,
@@ -126,7 +179,14 @@ export default function CustomerPortal({
             () => setLocationMessage('Location could not be retrieved. Allow location access in your browser and try again.'),
             { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
         );
-    };
+    }, [setFormData]);
+
+    useEffect(() => {
+        if (activeSection !== 'book' || autoLocationRequestStarted.current || userSelectedLocation.current) return;
+
+        autoLocationRequestStarted.current = true;
+        shareLocation(true);
+    }, [activeSection, shareLocation]);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -268,7 +328,13 @@ export default function CustomerPortal({
                                                 <Clock3 className="size-4 text-slate-500" /> {formatDate(booking.booking_time)}
                                             </p>
                                         </div>
-                                        <p className="font-semibold">{formatCurrency(booking.grand_total)}</p>
+                                        <div className="text-right">
+                                            <p className="font-semibold">{formatCurrency(booking.grand_total)}</p>
+                                            <p className="mt-1 text-xs capitalize text-slate-500">
+                                                Payment: {booking.payment_status}
+                                                {booking.payment_method ? ` (${booking.payment_method})` : ''}
+                                            </p>
+                                        </div>
                                     </article>
                                 ))}
                                 {history.length === 0 && (
@@ -362,7 +428,13 @@ export default function CustomerPortal({
                                                     </p>
                                                 ) : null}
                                             </div>
-                                            <p className="font-semibold">{formatCurrency(booking.grand_total)}</p>
+                                            <div className="text-right">
+                                                <p className="font-semibold">{formatCurrency(booking.grand_total)}</p>
+                                                <p className="mt-1 text-xs capitalize text-slate-500">
+                                                    Payment: {booking.payment_status}
+                                                    {booking.payment_method ? ` (${booking.payment_method})` : ''}
+                                                </p>
+                                            </div>
                                         </div>
                                         {booking.washer_staff && (
                                             <section className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
@@ -571,20 +643,52 @@ export default function CustomerPortal({
                                         <MapPin className="size-4 text-emerald-700" /> Share pickup location (optional)
                                     </h3>
                                     <p className="mt-1 text-xs leading-5 text-slate-600">
-                                        Use your current location or type an address or landmark below. The admin and assigned washer can view the
-                                        location you share.
+                                        Your device location is requested when this booking form opens. If allowed, it sets the pickup pin automatically;
+                                        you can adjust it on the map or type an address instead.
                                     </p>
                                     <button
                                         type="button"
-                                        onClick={shareLocation}
+                                        onClick={() => shareLocation()}
                                         className="mt-3 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
                                     >
                                         {form.data.location_latitude === null ? 'Use my current location' : 'Update shared location'}
                                     </button>
+                                    <div className="mt-4 h-64 overflow-hidden rounded-lg border border-slate-200">
+                                        <Map
+                                            center={[
+                                                form.data.location_longitude ?? 121.774,
+                                                form.data.location_latitude ?? 12.8797,
+                                            ]}
+                                            zoom={form.data.location_latitude === null ? 5 : 15}
+                                            className="h-full w-full"
+                                        >
+                                            <PickupMapInteractions
+                                                latitude={form.data.location_latitude}
+                                                longitude={form.data.location_longitude}
+                                                onSelect={selectPickupLocation}
+                                            />
+                                            <MapControls position="bottom-right" showZoom />
+                                            {form.data.location_latitude !== null && form.data.location_longitude !== null && (
+                                                <MapMarker
+                                                    longitude={form.data.location_longitude}
+                                                    latitude={form.data.location_latitude}
+                                                    draggable
+                                                    anchor="bottom"
+                                                    onDragEnd={({ lat, lng }) => selectPickupLocation({ latitude: lat, longitude: lng })}
+                                                >
+                                                    <MarkerContent>
+                                                        <MapPin className="size-8 fill-emerald-700 text-white drop-shadow-lg" />
+                                                    </MarkerContent>
+                                                </MapMarker>
+                                            )}
+                                        </Map>
+                                    </div>
+                                    <p className="mt-2 text-xs text-slate-600">Click the map to set your pickup point, or drag the pin to adjust it.</p>
                                     {(form.data.location_latitude !== null || form.data.location_address !== '') && (
                                         <button
                                             type="button"
                                             onClick={() => {
+                                                userSelectedLocation.current = true;
                                                 form.setData((currentData) => ({
                                                     ...currentData,
                                                     location_latitude: null,
@@ -607,6 +711,7 @@ export default function CustomerPortal({
                                             value={form.data.location_address}
                                             onChange={(event) => {
                                                 const address = event.target.value;
+                                                userSelectedLocation.current = true;
                                                 form.setData((currentData) => ({
                                                     ...currentData,
                                                     location_address: address,
@@ -619,7 +724,7 @@ export default function CustomerPortal({
                                                         : '',
                                                 );
                                             }}
-                                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-900 placeholder:text-slate-500 transition outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
                                         />
                                         <ErrorText message={form.errors.location_address} />
                                     </label>

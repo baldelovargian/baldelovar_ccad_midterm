@@ -25,6 +25,7 @@ class CarWashSchedulingService
             'customer:id,name',
             'washPackage:id,name,price',
             'washerStaff:id,name,status',
+            'collectedBy:id,name',
         ])
             ->when($search, function ($query, $search) {
                 $query->where(function ($query) use ($search) {
@@ -34,8 +35,8 @@ class CarWashSchedulingService
                         });
                 });
             })
-            ->orderBy('created_at')
-            ->orderBy('id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate($perPage)
             ->withQueryString();
     }
@@ -141,6 +142,19 @@ class CarWashSchedulingService
 
             $data['grand_total'] = $package->price + $addOnCost;
 
+            if ($serviceJob->payment_status === 'paid') {
+                $totalChanged = number_format((float) $data['grand_total'], 2, '.', '')
+                    !== number_format((float) $serviceJob->grand_total, 2, '.', '');
+                $statusChanged = isset($data['service_status'])
+                    && $data['service_status'] !== $serviceJob->service_status;
+
+                if ($totalChanged || $statusChanged) {
+                    throw ValidationException::withMessages([
+                        'booking' => 'Paid bookings cannot have their total or service status changed.',
+                    ]);
+                }
+            }
+
             $previousWasherId = $serviceJob->washer_staff_id;
             $serviceJob->update($data);
             $newWasherId = $serviceJob->washer_staff_id;
@@ -156,7 +170,17 @@ class CarWashSchedulingService
 
     public function deleteServiceJob(ServiceJob $serviceJob): void
     {
-        DB::transaction(fn () => $serviceJob->delete());
+        DB::transaction(function () use ($serviceJob) {
+            $serviceJob = ServiceJob::query()->lockForUpdate()->findOrFail($serviceJob->id);
+
+            if ($serviceJob->payment_status === 'paid') {
+                throw ValidationException::withMessages([
+                    'delete' => 'Paid bookings cannot be deleted.',
+                ]);
+            }
+
+            $serviceJob->delete();
+        });
     }
 
     private function sanitizeText(string $value): string
@@ -194,6 +218,18 @@ class CarWashSchedulingService
         if ($query->exists()) {
             throw ValidationException::withMessages([
                 'booking_time' => 'The selected washer staff is unavailable at this scheduled booking time slot.',
+            ]);
+        }
+
+        $hasActiveBooking = ServiceJob::query()
+            ->where('washer_staff_id', $washerId)
+            ->where('service_status', 'in_progress')
+            ->when($excludeJobId, fn ($query) => $query->where('id', '!=', $excludeJobId))
+            ->exists();
+
+        if ($hasActiveBooking) {
+            throw ValidationException::withMessages([
+                'washer_staff_id' => 'This washer is already working on another booking.',
             ]);
         }
     }

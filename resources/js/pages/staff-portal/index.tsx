@@ -13,6 +13,7 @@ interface Booking {
     location_address: string | null;
     booking_time: string;
     service_status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+    payment_status: 'unpaid' | 'paid';
     grand_total: string | number;
     customer: string | null;
     wash_package: string | null;
@@ -45,6 +46,11 @@ function formatDate(value: string): string {
 function BookingCard({ booking }: { booking: Booking }) {
     const nextStatus = booking.service_status === 'pending' ? 'in_progress' : booking.service_status === 'in_progress' ? 'completed' : null;
     const form = useForm({ service_status: nextStatus ?? '' });
+    const paymentForm = useForm({});
+    const pickupDestination =
+        booking.location_latitude !== null && booking.location_longitude !== null
+            ? `${booking.location_latitude},${booking.location_longitude}`
+            : booking.location_address ?? '';
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -69,6 +75,9 @@ function BookingCard({ booking }: { booking: Booking }) {
                         <CalendarDays className="size-4" /> {formatDate(booking.booking_time)}
                     </p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{booking.wash_package ?? 'Wash service'}</p>
+                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                        Payment: {booking.payment_status === 'paid' ? 'Cash received' : 'Unpaid'}
+                    </p>
                     {(booking.location_latitude !== null && booking.location_longitude !== null) || booking.location_address ? (
                         <>
                             {booking.location_address && (
@@ -77,16 +86,12 @@ function BookingCard({ booking }: { booking: Booking }) {
                                 </p>
                             )}
                             <a
-                                href={
-                                    booking.location_latitude !== null && booking.location_longitude !== null
-                                        ? `https://www.google.com/maps?q=${booking.location_latitude},${booking.location_longitude}`
-                                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(booking.location_address ?? '')}`
-                                }
+                                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pickupDestination)}&travelmode=driving`}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-emerald-700 hover:underline"
                             >
-                                <MapPin className="size-4" /> Open customer pickup location
+                                <MapPin className="size-4" /> Directions, distance and ETA in Google Maps
                             </a>
                         </>
                     ) : null}
@@ -103,6 +108,23 @@ function BookingCard({ booking }: { booking: Booking }) {
                             Mark {nextStatus === 'in_progress' ? 'in progress' : 'completed'}
                         </button>
                         {form.errors.service_status && <p className="mt-2 text-sm text-rose-600">{form.errors.service_status}</p>}
+                    </form>
+                )}
+                {booking.service_status === 'completed' && booking.payment_status === 'unpaid' && (
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            paymentForm.patch(route('staff-portal.bookings.payment', booking.id), { preserveScroll: true });
+                        }}
+                    >
+                        <button
+                            type="submit"
+                            disabled={paymentForm.processing}
+                            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                        >
+                            {paymentForm.processing ? 'Saving...' : 'Record cash received'}
+                        </button>
+                        {paymentForm.errors.payment && <p className="mt-2 text-sm text-rose-600">{paymentForm.errors.payment}</p>}
                     </form>
                 )}
             </div>

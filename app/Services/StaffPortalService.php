@@ -33,9 +33,13 @@ class StaffPortalService
             )
             ->first();
 
+        $now = now()->toDateTimeString();
         $bookings = $bookingQuery
             ->with(['customer:id,name', 'washPackage:id,name'])
-            ->orderByDesc('booking_time')
+            ->orderByRaw('CASE WHEN booking_time >= ? THEN 0 ELSE 1 END', [$now])
+            ->orderByRaw('CASE WHEN booking_time >= ? THEN booking_time END ASC', [$now])
+            ->orderByRaw('CASE WHEN booking_time < ? THEN booking_time END DESC', [$now])
+            ->orderByDesc('id')
             ->simplePaginate($perPage, [
                 'id',
                 'customer_id',
@@ -48,6 +52,7 @@ class StaffPortalService
                 'booking_time',
                 'service_status',
                 'grand_total',
+                'payment_status',
             ], 'bookings_page')
             ->withQueryString();
 
@@ -67,6 +72,7 @@ class StaffPortalService
                 'booking_time' => $job->booking_time,
                 'service_status' => $job->service_status,
                 'grand_total' => $job->grand_total,
+                'payment_status' => $job->payment_status,
                 'customer' => $job->customer?->name,
                 'wash_package' => $job->washPackage?->name,
             ]),
@@ -129,6 +135,36 @@ class StaffPortalService
             }
 
             $booking->update(['service_status' => $status]);
+        });
+    }
+
+    public function recordCashPayment(User $user, ServiceJob $serviceJob): void
+    {
+        DB::transaction(function () use ($user, $serviceJob) {
+            $booking = ServiceJob::query()
+                ->whereKey($serviceJob->id)
+                ->whereHas('washerStaff', fn ($query) => $query->where('user_id', $user->id))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($booking->service_status !== 'completed') {
+                throw ValidationException::withMessages([
+                    'payment' => 'You can record cash only after completing the booking.',
+                ]);
+            }
+
+            if ($booking->payment_status !== 'unpaid') {
+                throw ValidationException::withMessages([
+                    'payment' => 'This booking has already been paid.',
+                ]);
+            }
+
+            $booking->update([
+                'payment_status' => 'paid',
+                'payment_method' => 'cash',
+                'paid_at' => now(),
+                'collected_by_user_id' => $user->id,
+            ]);
         });
     }
 }

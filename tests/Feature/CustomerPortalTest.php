@@ -324,7 +324,7 @@ class CustomerPortalTest extends TestCase
         $this->assertDatabaseCount('service_jobs', 1);
     }
 
-    public function test_admin_lists_customer_bookings_first_come_first_served(): void
+    public function test_admin_lists_newest_bookings_first(): void
     {
         $customerUser = User::factory()->create(['email' => 'new-customer@example.com']);
         $package = WashPackage::query()->create(['name' => 'Premium', 'price' => 35]);
@@ -357,10 +357,10 @@ class CustomerPortalTest extends TestCase
             ->get(route('service-jobs.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('serviceJobs.data.0.id', $job->id)
-                ->where('serviceJobs.data.1.id', $laterBooking->id)
-                ->where('serviceJobs.data.0.customer_latitude', 14.5995)
-                ->where('serviceJobs.data.0.customer_longitude', 120.9842)
+                ->where('serviceJobs.data.0.id', $laterBooking->id)
+                ->where('serviceJobs.data.1.id', $job->id)
+                ->where('serviceJobs.data.1.customer_latitude', 14.5995)
+                ->where('serviceJobs.data.1.customer_longitude', 120.9842)
                 ->where('serviceJobs.data.0.washer_staff', null));
 
         $this->get(route('dashboard'))

@@ -125,6 +125,33 @@ class StaffPortalTest extends TestCase
                 ->whereNot('bookingPagination.next', null));
     }
 
+    public function test_staff_bookings_show_upcoming_appointments_first_and_old_appointments_last(): void
+    {
+        $staffUser = User::factory()->create(['role' => 'staff']);
+        $staff = WasherStaff::query()->create(['name' => 'Assigned Washer', 'user_id' => $staffUser->id]);
+        $package = WashPackage::query()->create(['name' => 'Express', 'price' => 20]);
+        $customer = Customer::query()->create(['name' => 'Customer', 'email' => 'customer@example.com']);
+
+        $oldestPast = $this->createBooking($customer, $package, $staff, 'OLD 123');
+        $recentPast = $this->createBooking($customer, $package, $staff, 'PAST 123');
+        $laterUpcoming = $this->createBooking($customer, $package, $staff, 'LATE 123');
+        $soonestUpcoming = $this->createBooking($customer, $package, $staff, 'SOON 123');
+
+        $oldestPast->update(['booking_time' => now()->subDays(10)]);
+        $recentPast->update(['booking_time' => now()->subHour()]);
+        $laterUpcoming->update(['booking_time' => now()->addDays(3)]);
+        $soonestUpcoming->update(['booking_time' => now()->addHour()]);
+
+        $this->actingAs($staffUser)
+            ->get(route('staff-portal.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('bookings.0.id', $soonestUpcoming->id)
+                ->where('bookings.1.id', $laterUpcoming->id)
+                ->where('bookings.2.id', $recentPast->id)
+                ->where('bookings.3.id', $oldestPast->id));
+    }
+
     public function test_staff_can_update_their_availability_and_admin_can_see_it(): void
     {
         $staffUser = User::factory()->create(['role' => 'staff']);
